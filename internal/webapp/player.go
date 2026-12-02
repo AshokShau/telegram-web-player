@@ -338,11 +338,15 @@ func trackDataFromCache(track *utils.PlayerCache) *TrackData {
 func streamURL(chatID int64, trackID, filePath string) string {
 	version := "missing"
 	if info, err := os.Stat(filePath); err == nil {
-		identity := filePath + ":" + strconv.FormatInt(info.Size(), 10) + ":" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
-		digest := sha256.Sum256([]byte(identity))
-		version = hex.EncodeToString(digest[:8])
+		version = streamVersion(filePath, info)
 	}
 	return "/stream?track_id=" + url.QueryEscape(trackID) + "&chat_id=" + strconv.FormatInt(chatID, 10) + "&v=" + version
+}
+
+func streamVersion(filePath string, info os.FileInfo) string {
+	identity := filePath + ":" + strconv.FormatInt(info.Size(), 10) + ":" + strconv.FormatInt(info.ModTime().UnixNano(), 10)
+	digest := sha256.Sum256([]byte(identity))
+	return hex.EncodeToString(digest[:8])
 }
 
 func (m *WebAppPlayerManager) GetRoomStateData(c *td.Client, chatID int64) RoomStateData {

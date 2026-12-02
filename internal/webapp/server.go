@@ -163,6 +163,8 @@ func streamHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	w.Header().Set("X-Stream-Version", streamVersion(filePath, info))
+	w.Header().Set("Cache-Control", "private, max-age=3600")
 	w.Header().Set("Accept-Ranges", "bytes")
 	contentType := mime.TypeByExtension(filepath.Ext(filePath))
 	switch strings.ToLower(filepath.Ext(filePath)) {
