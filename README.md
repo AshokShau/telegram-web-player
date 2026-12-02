@@ -253,6 +253,24 @@ services:
 
 5. Run `docker compose up -d` and set your Web App URL in BotFather to `https://music.yourdomain.com/room`.
 
+#### Optional: cache room audio with a Cloudflare Worker
+
+Deploy the current Go app first. The Worker checks each listener's room session before serving shared cached audio. This reduces repeated downloads from your VPS when many people play the same track. It requires a proxied hostname; the example below uses `sync.onegrab.fun`. Replace the hostname and zone with your own. Use Node.js 22.12 or newer; the example commands assume `nvm` is installed.
+
+```bash
+cd cloudflare
+nvm install 24 && nvm use 24
+```
+
+Edit `wrangler.example.jsonc`: change `sync.onegrab.fun` and `onegrab.fun` to your proxied hostname and Cloudflare zone.
+
+```bash
+npx wrangler@latest login
+npx wrangler@latest deploy --config wrangler.example.jsonc
+```
+
+Use the same deploy command after Worker changes so the route stays attached. In a playing room, inspect the `/stream` response in browser DevTools: later listeners should see `X-Media-Cache: HIT`. Do not share stream URLs containing `session=`. Only `/stream*` uses the Worker; the room page and WebSocket still use the Tunnel. See [Workers Cache](https://developers.cloudflare.com/workers/cache/configuration/#range-requests).
+
 > **Quick Tunnel (Temporary / Testing):**
 > If you don't own a domain yet, run `cloudflared tunnel --url http://localhost:6060` to instantly get a temporary
 > `https://xxx.trycloudflare.com` URL.

@@ -1,0 +1,16 @@
+{
+  "name": "synctune-stream-cache",
+  "main": "stream-cache.js",
+  "compatibility_date": "2026-12-02",
+  "workers_dev": false,
+  "cache": {
+    "enabled": true
+  },
+  "exports": {
+    "default": { "type": "worker", "cache": { "enabled": false } },
+    "MediaCache": { "type": "worker", "cache": { "enabled": true } }
+  },
+  "routes": [
+    { "pattern": "sync.onegrab.fun/stream*", "zone_name": "onegrab.fun" }
+  ]
+}

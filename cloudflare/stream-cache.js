@@ -57,10 +57,8 @@ export class MediaCache extends WorkerEntrypoint {
         }
         const originURL = new URL(request.url);
         originURL.searchParams.set('session', session);
-        const headers = new Headers();
-        if (request.headers.has('Range')) headers.set('Range', request.headers.get('Range'));
-        if (request.headers.has('If-Range')) headers.set('If-Range', request.headers.get('If-Range'));
-        const origin = await fetch(originURL, {method: 'GET', headers, redirect: 'manual', cache: 'no-store'});
+        // Workers Cache needs a full 200 response to store and slice byte ranges.
+        const origin = await fetch(originURL, {method: 'GET', redirect: 'manual', cache: 'no-store'});
         if (origin.status !== 200) return origin;
         const cacheHeaders = new Headers(origin.headers);
         cacheHeaders.delete('Set-Cookie');
