@@ -122,7 +122,7 @@ func (r *RoomState) getCurrentPosition() float64 {
 
 	track := cache.ChatCache.GetPlayingTrack(r.RoomID)
 	if track != nil {
-		isReady := track.FilePath != "" || track.Platform == utils.DirectLink || strings.HasPrefix(track.FilePath, "http://") || strings.HasPrefix(track.FilePath, "https://")
+		isReady := track.FilePath != ""
 		if !isReady {
 			return 0
 		}
@@ -372,7 +372,7 @@ func (m *WebAppPlayerManager) GetRoomStateData(c *td.Client, chatID int64) RoomS
 	}
 	var trackData *TrackData
 	if playingTrack != nil {
-		isReady := currentTrackID == playingTrack.TrackID && status != "loading" && (playingTrack.FilePath != "" || playingTrack.Platform == utils.DirectLink)
+		isReady := currentTrackID == playingTrack.TrackID && status != "loading" && playingTrack.FilePath != ""
 		if !isReady {
 			pos = 0
 		}
@@ -380,8 +380,6 @@ func (m *WebAppPlayerManager) GetRoomStateData(c *td.Client, chatID int64) RoomS
 		var audioURL string
 		if !strings.EqualFold(playingTrack.Platform, utils.Spotify) && playingTrack.FilePath != "" && (strings.HasPrefix(playingTrack.FilePath, "http://") || strings.HasPrefix(playingTrack.FilePath, "https://")) {
 			audioURL = playingTrack.FilePath
-		} else if playingTrack.Platform == utils.DirectLink && (strings.HasPrefix(playingTrack.URL, "http://") || strings.HasPrefix(playingTrack.URL, "https://")) {
-			audioURL = playingTrack.URL
 		} else {
 			audioURL = streamURL(chatID, playingTrack.TrackID, playingTrack.FilePath)
 		}

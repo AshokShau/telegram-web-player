@@ -12,14 +12,15 @@ import (
 	"ashokshau/tg-web/internal/disk"
 	"ashokshau/tg-web/internal/utils"
 	"fmt"
+	"net/url"
 	"strings"
 
 	td "github.com/AshokShau/gotdbot"
 )
 
 func DlCachedTrack(cached *utils.PlayerCache, bot *td.Client, message *td.Message) (path string, err error) {
-	if cached.Platform == utils.DirectLink {
-		return cached.URL, nil
+	if cached.Platform != utils.Telegram && !ValidPlaybackURL(cached.Platform, cached.URL) {
+		return "", fmt.Errorf("unsupported playback source")
 	}
 	finished := disk.Downloading()
 	defer func() {
@@ -53,6 +54,25 @@ func DlCachedTrack(cached *utils.PlayerCache, bot *td.Client, message *td.Messag
 	}
 
 	return playbackPath(path)
+}
+
+// Playback URLs must belong to a supported media service, including when
+// their platform came from a client or a saved playlist.
+func ValidPlaybackURL(platform, raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+	if platform == utils.YouTube {
+		for _, pattern := range youtubePatterns {
+			if pattern.MatchString(raw) {
+				return true
+			}
+		}
+		return false
+	}
+	pattern, ok := apiPatterns[platform]
+	return ok && pattern.MatchString(raw)
 }
 
 func downloadViaWrapper(cached *utils.PlayerCache, dlBot *td.Client) (string, error) {

@@ -160,7 +160,11 @@ export function createPlayback(audio) {
     function synchronize() {
         if (disposed) return;
         const track = state.room?.track;
-        const url = track && track.ready !== false ? safeURL(track.audioUrl) : '';
+        let url = track && track.ready !== false ? safeURL(track.audioUrl) : '';
+        const parsed = url ? new URL(url) : null;
+        if (parsed?.origin === location.origin && parsed.pathname === '/stream') {
+            url = state.streamToken ? `${url}&session=${encodeURIComponent(state.streamToken)}` : '';
+        }
         if (url !== source) load(url);
         if (track?.ready === false) {
             status('Preparing the track…');

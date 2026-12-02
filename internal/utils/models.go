@@ -55,7 +55,6 @@ const (
 	SoundCloud = "soundcloud"
 	Deezer     = "Deezer"
 	Gaana      = "Gaana"
-	DirectLink = "direct_link"
 	Tidal      = "tidal"
 	MXPlayer   = "mxplayer"
 	Twitch     = "twitch"

@@ -36,6 +36,7 @@ export const preferencesReady = preferences.load([...preferenceKeys, `history:${
 export const state = {
     roomId,
     room: null,
+    streamToken: '',
     user: {...launch.user},
     botProfile: null,
     permissions: {userId: 0, isAdmin: false, isAuth: false, canControl: false, canPlay: false, allowsWriteToPM: false},
@@ -418,14 +419,17 @@ function receive(message) {
             emit('room');
             break;
         }
-        case 'user_info':
+        case 'user_info': {
             for (const [key, value] of Object.entries(data.limits || {})) if (key in state.limits && Number.isSafeInteger(value) && value > 0) state.limits[key] = value;
-            state.permissions = data;
+            state.streamToken = data.streamToken || '';
+            const {streamToken, ...permissions} = data;
+            state.permissions = permissions;
             state.user.id = data.userId;
             state.sessionFailure = null;
             emit('permissions');
             emit('session-ready');
             break;
+        }
         case 'bot_profile':
             state.botProfile = data;
             emit('bot-profile');
@@ -593,6 +597,7 @@ export function connect({takeOver = false} = {}) {
         if (socket !== candidate) return;
         clearInterval(heartbeat);
         socket = null;
+        state.streamToken = '';
         state.permissions = {
             userId: 0,
             isAdmin: false,

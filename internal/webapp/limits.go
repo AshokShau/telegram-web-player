@@ -2,6 +2,7 @@ package webapp
 
 import (
 	"ashokshau/tg-web/internal/config"
+	"ashokshau/tg-web/internal/downloader"
 	"ashokshau/tg-web/internal/utils"
 	"encoding/json"
 	"errors"
@@ -99,6 +100,13 @@ func validateClientMessage(msg ClientMessage) error {
 		}
 		if msg.Track != nil && !allowedTrackDuration(msg.Track.Duration) {
 			return errors.New("This track exceeds the room’s playback duration limit.")
+		}
+		if msg.Track != nil && msg.Track.ID != "" && !downloader.ValidPlaybackURL(msg.Track.Platform, msg.Track.URL) {
+			return errors.New("Unsupported track source.")
+		}
+	case "add_to_playlist":
+		if msg.Track != nil && msg.Track.ID != "" && (!allowedTrackDuration(msg.Track.Duration) || !downloader.ValidPlaybackURL(msg.Track.Platform, msg.Track.URL)) {
+			return errors.New("Unsupported track source.")
 		}
 	case "play_collection":
 		if len(playableCollectionTracks(msg.Tracks)) == 0 {

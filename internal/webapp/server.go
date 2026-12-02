@@ -76,6 +76,12 @@ func streamHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid track or chat ID", http.StatusBadRequest)
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	if !HubInstance.hasStreamSession(chatID, r.URL.Query().Get("session")) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
 
 	ctx := r.Context()
 	ticker := time.NewTicker(200 * time.Millisecond)
@@ -116,10 +122,31 @@ func streamHandler(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, filePath, http.StatusFound)
 		return
 	}
+	downloadsDir, err := filepath.Abs(config.DownloadsDir)
+	if err != nil {
+		http.Error(w, "invalid file path", http.StatusForbidden)
+		return
+	}
+	absPath, err := filepath.Abs(filePath)
+	if err != nil {
+		http.Error(w, "invalid file path", http.StatusForbidden)
+		return
+	}
+	rel, err := filepath.Rel(downloadsDir, absPath)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		http.Error(w, "invalid file path", http.StatusForbidden)
+		return
+	}
+	root, err := os.OpenRoot(downloadsDir)
+	if err != nil {
+		http.Error(w, "track file not found on server", http.StatusNotFound)
+		return
+	}
+	defer root.Close()
 	release := disk.Hold(filePath)
 	defer release()
 
-	file, err := os.Open(filePath)
+	file, err := root.Open(rel)
 	if err != nil {
 		http.Error(w, "track file not found on server", http.StatusNotFound)
 		return
@@ -131,10 +158,12 @@ func streamHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "track info error", http.StatusInternalServerError)
 		return
 	}
+	if !info.Mode().IsRegular() {
+		http.Error(w, "invalid track file", http.StatusForbidden)
+		return
+	}
 
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 	w.Header().Set("Accept-Ranges", "bytes")
-	w.Header().Set("Cache-Control", "private, max-age=3600")
 	contentType := mime.TypeByExtension(filepath.Ext(filePath))
 	switch strings.ToLower(filepath.Ext(filePath)) {
 	case ".m4a", ".mp4":

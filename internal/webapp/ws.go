@@ -15,6 +15,8 @@ import (
 	"ashokshau/tg-web/internal/downloader"
 	"ashokshau/tg-web/internal/utils"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,6 +52,7 @@ type Client struct {
 	command         string
 	sessionActive   bool
 	sessionEnded    bool
+	streamToken     string
 	cancelCleanup   func(int64)
 }
 
@@ -142,7 +145,8 @@ func (c *Client) refreshPermissions(bot *td.Client) roomPermissions {
 func (c *Client) sendUserInfo() {
 	c.mu.RLock()
 	data := map[string]any{"userId": c.UserID, "isAdmin": c.IsAdmin, "isAuth": c.IsAuth,
-		"canControl": c.CanControl, "canPlay": c.CanPlay, "allowsWriteToPM": c.AllowsWriteToPM}
+		"canControl": c.CanControl, "canPlay": c.CanPlay, "allowsWriteToPM": c.AllowsWriteToPM,
+		"streamToken": c.streamToken}
 	data["limits"] = clientLimits()
 	c.mu.RUnlock()
 	if c.RoomID > 0 && data["userId"] == c.RoomID {
@@ -177,21 +181,30 @@ type ListenerInfo struct {
 }
 
 type Hub struct {
-	mu          sync.RWMutex
-	broadcastMu sync.Mutex
-	revision    uint64
-	clients     map[int64][]*Client
+	mu             sync.RWMutex
+	broadcastMu    sync.Mutex
+	revision       uint64
+	clients        map[int64][]*Client
+	streamSessions map[string]*Client
 }
 
 var HubInstance = &Hub{
-	clients: make(map[int64][]*Client),
+	clients:        make(map[int64][]*Client),
+	streamSessions: make(map[string]*Client),
 }
 
 // claimSession changes membership under one lock. Opening more tabs does not
 // evict the current session unless the user explicitly chooses to take over.
 func (h *Hub) claimSession(c *Client, takeOver bool) ([]*Client, bool) {
+	secret := make([]byte, 32)
+	if _, err := rand.Read(secret); err != nil {
+		return nil, false
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.streamSessions == nil {
+		h.streamSessions = make(map[string]*Client)
+	}
 	c.mu.RLock()
 	userID, ended := c.UserID, c.sessionEnded
 	c.mu.RUnlock()
@@ -216,6 +229,8 @@ func (h *Hub) claimSession(c *Client, takeOver bool) ([]*Client, bool) {
 	for _, previous := range replaced {
 		previous.mu.Lock()
 		previous.sessionActive, previous.sessionEnded = false, true
+		delete(h.streamSessions, previous.streamToken)
+		previous.streamToken = ""
 		previous.mu.Unlock()
 		roomClients := slices.DeleteFunc(h.clients[previous.RoomID], func(client *Client) bool { return client == previous })
 		if len(roomClients) == 0 {
@@ -226,8 +241,10 @@ func (h *Hub) claimSession(c *Client, takeOver bool) ([]*Client, bool) {
 	}
 	c.mu.Lock()
 	c.sessionActive = true
+	c.streamToken = hex.EncodeToString(secret)
 	c.mu.Unlock()
 	h.clients[c.RoomID] = append(h.clients[c.RoomID], c)
+	h.streamSessions[c.streamToken] = c
 	return replaced, true
 }
 
@@ -273,6 +290,8 @@ func (h *Hub) Unregister(bot *td.Client, c *Client) bool {
 			removed = true
 			c.mu.Lock()
 			c.sessionActive = false
+			delete(h.streamSessions, c.streamToken)
+			c.streamToken = ""
 			c.mu.Unlock()
 			copy(roomClients[i:], roomClients[i+1:])
 			roomClients[len(roomClients)-1] = nil
@@ -293,6 +312,16 @@ func (h *Hub) Unregister(bot *td.Client, c *Client) bool {
 	VCManagerInstance.LeaveVC(bot, c)
 	Manager.CheckListenersCount(bot, c.RoomID)
 	return true
+}
+
+func (h *Hub) hasStreamSession(roomID int64, token string) bool {
+	if len(token) != 64 {
+		return false
+	}
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	client := h.streamSessions[token]
+	return client != nil && client.RoomID == roomID
 }
 
 func (h *Hub) GetListeners(roomID int64) []ListenerInfo {
@@ -350,7 +379,6 @@ func (h *Hub) BroadcastRoomState(c *td.Client, roomID int64) {
 		Event: "room_state",
 		Data:  state,
 	}
-
 	payload, err := json.Marshal(msg)
 	if err != nil {
 		log.Error("[WebApp] Error marshaling room state", "error", err)
@@ -861,6 +889,10 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 				sendError(client, "Playlist not found.")
 				return
 			}
+			if pl.UserID != userID {
+				sendError(client, "You do not own this playlist.")
+				return
+			}
 			var found *db.Song
 			for _, s := range pl.Songs {
 				if s.TrackID == msg.TrackID {
@@ -870,6 +902,10 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 			}
 			if found == nil {
 				sendError(client, "Song not found in playlist.")
+				return
+			}
+			if found.Platform != utils.Telegram && !downloader.ValidPlaybackURL(found.Platform, found.URL) {
+				sendError(client, "Unsupported track source.")
 				return
 			}
 			if _track := cache.ChatCache.GetTrackIfExists(client.RoomID, found.TrackID); _track != nil {
@@ -898,6 +934,10 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 				return
 			}
 			song := searchResult.Results[0]
+			if !downloader.ValidPlaybackURL(song.Platform, song.Url) {
+				sendError(client, "Unsupported track source.")
+				return
+			}
 			if _track := cache.ChatCache.GetTrackIfExists(client.RoomID, song.Id); _track != nil {
 				sendError(client, "Track is already in queue or playing.")
 				return
@@ -1426,6 +1466,10 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 			sendError(client, "Playlist not found or empty.")
 			return
 		}
+		if pl.UserID != userID {
+			sendError(client, "You do not own this playlist.")
+			return
+		}
 
 		var selected []*utils.PlayerCache
 		for _, song := range pl.Songs {
@@ -1435,7 +1479,7 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 			if _track := cache.ChatCache.GetTrackIfExists(client.RoomID, song.TrackID); _track != nil {
 				continue
 			}
-			if song.TrackID == "" || song.Duration > config.SongDurationLimit {
+			if song.TrackID == "" || song.Duration > config.SongDurationLimit || (song.Platform != utils.Telegram && !downloader.ValidPlaybackURL(song.Platform, song.URL)) {
 				continue
 			}
 			selected = append(selected, &utils.PlayerCache{
