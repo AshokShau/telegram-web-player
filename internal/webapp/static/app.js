@@ -1724,15 +1724,11 @@ function openTrackMenu(button) {
     document.getElementById('track-actions-title').textContent = `${track.title || 'Track'} options`;
     button.setAttribute('aria-expanded', 'true');
     trackActionsMenu.showModal();
-    if (matchMedia('(min-width: 700px)').matches) {
-        const anchor = button.getBoundingClientRect(), menu = trackActionsMenu.getBoundingClientRect();
-        const left = Math.max(12, Math.min(anchor.right - menu.width, innerWidth - menu.width - 12));
-        const top = anchor.bottom + menu.height + 8 < innerHeight ? anchor.bottom + 8 : Math.max(12, anchor.top - menu.height - 8);
-        trackActionsMenu.style.setProperty('--track-menu-left', `${left}px`);
-        trackActionsMenu.style.setProperty('--track-menu-top', `${top}px`);
-        trackActionsMenu.style.setProperty('--track-menu-bottom', 'auto');
-        trackActionsMenu.style.setProperty('--track-menu-transform', 'none');
-    } else for (const name of ['left', 'top', 'bottom', 'transform']) trackActionsMenu.style.removeProperty(`--track-menu-${name}`);
+    const anchor = button.getBoundingClientRect(), menu = trackActionsMenu.getBoundingClientRect();
+    const left = Math.max(12, Math.min(anchor.right - menu.width, innerWidth - menu.width - 12));
+    const top = anchor.bottom + menu.height + 8 < innerHeight ? anchor.bottom + 8 : Math.max(12, anchor.top - menu.height - 8);
+    trackActionsMenu.style.setProperty('--track-menu-left', `${left}px`);
+    trackActionsMenu.style.setProperty('--track-menu-top', `${top}px`);
     trackActionsMenu.querySelector('button:not([hidden])')?.focus();
 }
 
