@@ -10,7 +10,7 @@ export function createPlayback(audio) {
     let retryTimer = null;
     let bufferingTimer = null;
     let retries = 0;
-    let playPending = false;
+    let playPending = null;
     let lastSync = 0;
     let disposed = false;
     let observedTime = 0;
@@ -75,24 +75,30 @@ export function createPlayback(audio) {
         return state.connection === 'connected' && state.permissions.userId && state.joinedListening && state.room?.playback.status === 'playing' && state.room?.track?.ready !== false && source && mediaAvailable && !disposed;
     }
 
-    async function play() {
-        if (!readyToPlay() || playPending || !audio.paused) return;
+    function play() {
+        if (playPending) return playPending;
+        if (!readyToPlay() || !audio.paused) return Promise.resolve();
         const currentGeneration = generation;
-        playPending = true;
-        try {
-            await audio.play();
-            if (currentGeneration === generation && !readyToPlay()) audio.pause();
-        } catch (error) {
-            if (currentGeneration !== generation) return;
-            if (error.name === 'NotAllowedError') {
-                state.joinedListening = false;
-                state.audioBlocked = true;
-                status('');
-                emit('listening');
-            } else if (error.name !== 'AbortError') status('This track couldn’t start. Tap Retry.');
-        } finally {
-            if (currentGeneration === generation) playPending = false;
-        }
+        // A join must wait for the attempt started by synchronize before revealing the room.
+        const attempt = (async () => {
+            try {
+                await audio.play();
+                if (currentGeneration === generation && !readyToPlay()) audio.pause();
+            } catch (error) {
+                if (currentGeneration !== generation) return;
+                if (error.name === 'NotAllowedError') {
+                    state.joinedListening = false;
+                    state.audioBlocked = true;
+                    status('');
+                    emit('listening');
+                } else if (error.name !== 'AbortError') status('This track couldn’t start. Tap Retry.');
+            }
+        })();
+        playPending = attempt;
+        attempt.then(() => {
+            if (currentGeneration === generation && playPending === attempt) playPending = null;
+        });
+        return attempt;
     }
 
     function seekToRoom() {
@@ -111,7 +117,7 @@ export function createPlayback(audio) {
         generation++;
         source = url;
         mediaAvailable = false;
-        playPending = false;
+        playPending = null;
         retries = 0;
         audio.pause();
         audio.removeAttribute('src');

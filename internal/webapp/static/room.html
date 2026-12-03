@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#20242c">
     <title>SyncTune · Music for Telegram</title>
-    <link rel="stylesheet" href="/static/style.css?v=179">
+    <link rel="stylesheet" href="/static/style.css?v=184">
     <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-    <script type="module" src="/static/app.js?v=172"></script>
+    <script type="module" src="/static/app.js?v=174"></script>
 </head>
 <body class="session-blocked" data-view="home" data-playback="idle">
 <a class="skip-link" href="#workspace">Skip to workspace</a>
@@ -1052,12 +1052,12 @@
     <svg class="icon" aria-hidden="true">
         <use href="/static/assets/icons.svg?v=90#music"/>
     </svg>
-    <div class="listen-banner-copy"><strong>Your music is waiting</strong></div>
+    <div class="listen-banner-copy" role="status"><strong>Your music is waiting</strong></div>
     <button class="button primary" data-action="join-listening">
         <svg class="icon" aria-hidden="true">
             <use href="/static/assets/icons.svg?v=90#play"/>
         </svg>
-        Listen now
+        <span id="listen-banner-label">Listen now</span>
     </button>
 </div>
 <section id="chat-panel" class="conversation-panel chat-panel" role="dialog" aria-labelledby="chat-title" hidden>
@@ -1168,26 +1168,11 @@
 <section id="session-notice" class="session-notice is-entry" data-state="connecting" aria-labelledby="session-title"
          aria-describedby="session-description" aria-busy="true">
     <div class="session-frame">
-        <header class="session-header"><span class="brand bot-brand"><span class="bot-avatar" aria-hidden="true"><svg
-                            class="icon"><use href="/static/assets/icons.svg?v=90#music"/></svg><span data-bot-photo
-                                                                                                      hidden></span></span><span
-                        class="bot-brand-copy"><strong data-bot-name>SyncTune</strong><span class="bot-active"
-                                                                                            data-bot-active
-                                                                                            title="Monthly active users on Telegram"
-                                                                                            hidden></span></span></span><span
-                    id="session-status" class="session-status" role="status">Connecting</span>
-            <div id="session-profile" class="session-profile" hidden>
-                <div class="avatar session-avatar" aria-hidden="true"><span id="session-profile-photo"
-                                                                            hidden></span><span
-                            id="session-profile-initial"></span></div>
-                <div class="session-profile-copy"><strong id="session-profile-name"></strong><span
-                            id="session-profile-handle" hidden></span></div>
-            </div>
-        </header>
+        <header class="session-header"><span id="session-status" class="session-status" role="status">Connecting</span></header>
         <div class="session-layout">
             <div class="session-copy">
-                <div class="session-intro"><h1 id="session-title" tabindex="-1">Find your<br>next track.</h1>
-                    <p id="session-description">Search, queue, and play.</p></div>
+                <div class="session-intro"><h1 id="session-title" tabindex="-1">Opening your room</h1>
+                    <p id="session-description">Connecting…</p></div>
                 <dialog id="write-access-notice" class="write-access-notice" aria-labelledby="write-access-title"
                         aria-describedby="write-access-description">
                     <div class="write-access-symbol" aria-hidden="true">
@@ -1268,7 +1253,7 @@
                 </div>
                 <p id="session-hint" class="session-hint" role="status" hidden></p>
             </div>
-            <div class="session-art">
+            <div class="session-art" hidden>
                 <div class="session-sleeve" aria-hidden="true">
                     <div id="session-cover" class="session-cover" hidden></div>
                     <svg class="session-record" viewBox="0 0 400 400" fill="none">
@@ -1295,12 +1280,8 @@
                                                                            role="status"></span><strong
                             id="session-track-title"></strong>
                     <p id="session-track-meta"></p></div>
-                <div id="session-empty" class="session-empty"><strong>Checking your room</strong>
-                    <p hidden>Search for a track to get started.</p></div>
-                <p class="session-art-caption">Your favorites.<br>One shared queue.</p>
             </div>
         </div>
-        <footer class="session-footer"><span>SyncTune · Music for Telegram</span></footer>
     </div>
 </section>
 <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" popover="manual" hidden></div>

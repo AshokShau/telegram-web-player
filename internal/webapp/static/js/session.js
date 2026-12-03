@@ -1,5 +1,6 @@
 import {
     connect,
+    emit,
     formatTime,
     haptic,
     joinWithPassword,
@@ -21,9 +22,6 @@ export function createSessionScreen({startListening}) {
     const primary = document.getElementById('session-primary');
     const primaryLabel = document.getElementById('session-primary-label');
     const primaryIcon = document.getElementById('session-primary-icon');
-    const emptyPreview = document.getElementById('session-empty');
-    const emptyTitle = emptyPreview.querySelector('strong');
-    const emptyDescription = emptyPreview.querySelector('p');
     const secondary = document.getElementById('session-secondary');
     const hint = document.getElementById('session-hint');
     const app = document.getElementById('app');
@@ -32,11 +30,7 @@ export function createSessionScreen({startListening}) {
     const passwordError = document.getElementById('partner-join-error');
     const passwordButton = document.getElementById('partner-join-button');
     const passwordLabel = document.getElementById('partner-join-label');
-    const profile = document.getElementById('session-profile');
-    const profileName = document.getElementById('session-profile-name');
-    const profileHandle = document.getElementById('session-profile-handle');
-    const profilePhoto = document.getElementById('session-profile-photo');
-    const profileInitial = document.getElementById('session-profile-initial');
+    const art = screen.querySelector('.session-art');
     const trackPreview = document.getElementById('session-track');
     const trackTitle = document.getElementById('session-track-title');
     const trackMeta = document.getElementById('session-track-meta');
@@ -47,8 +41,22 @@ export function createSessionScreen({startListening}) {
     let writePromptDismissed = false;
     let retryable = false;
     let admitted = false;
+    let entered = false;
     let hadWriteAccess = false;
     let currentCode = 'connecting';
+    const entryKey = `synctune:entered:${state.roomId}`;
+    let previousListener = '';
+    try {
+        previousListener = sessionStorage.getItem(entryKey) || '';
+    } catch { /* Storage is optional; server admission still decides access. */
+    }
+
+    function rememberEntry() {
+        try {
+            if (state.permissions.userId) sessionStorage.setItem(entryKey, String(state.permissions.userId));
+        } catch { /* Rejoining this document still works without storage. */
+        }
+    }
 
     function dismissWritePrompt() {
         writePromptDismissed = true;
@@ -76,14 +84,14 @@ export function createSessionScreen({startListening}) {
     const fromGroup = ['Return to the group this room belongs to.', 'Open its player button there, instead of a copied link.'];
     const states = {
         connecting: {
-            title: 'Find your\nnext track.',
-            description: 'Search, queue, and play.',
+            title: 'Opening your room',
+            description: 'Connecting…',
             status: 'Connecting',
             loading: true
         },
         listening_required: {
-            title: 'Your room\nis ready.',
-            description: 'Join the room to start listening.',
+            title: 'Join your room',
+            description: 'Find a song or add to the queue.',
             status: 'Ready to listen',
             action: 'Start listening'
         },
@@ -194,57 +202,32 @@ export function createSessionScreen({startListening}) {
             container.dataset.loaded = '';
             const image = document.createElement('img');
             image.alt = '';
-            if (container === cover) {
-                image.addEventListener('load', () => {
-                    if (container.dataset.source !== url) return;
-                    container.dataset.loaded = 'true';
-                    container.hidden = false;
-                    record.toggleAttribute('hidden', true);
-                });
-                setTrackArtwork(image, url);
-            } else image.src = url;
+            image.addEventListener('load', () => {
+                if (container.dataset.source !== url) return;
+                container.dataset.loaded = 'true';
+                container.hidden = false;
+                record.toggleAttribute('hidden', true);
+            });
+            setTrackArtwork(image, url);
             container.replaceChildren(image);
         }
-        container.hidden = container.dataset.failed === 'true' || container === cover && container.dataset.loaded !== 'true';
+        container.hidden = container.dataset.failed === 'true' || container.dataset.loaded !== 'true';
     }
-
-    profilePhoto.addEventListener('error', () => {
-        profilePhoto.dataset.failed = 'true';
-        profilePhoto.hidden = true;
-        profileInitial.hidden = false;
-    }, true);
 
     function renderListeningContext() {
         if ((currentCode !== 'listening_required' && currentCode !== 'connecting') || screen.hidden) return;
         const connecting = currentCode === 'connecting';
-        const firstName = typeof state.user.first_name === 'string' ? state.user.first_name.trim() : '';
-        const lastName = typeof state.user.last_name === 'string' ? state.user.last_name.trim() : '';
-        const username = typeof state.user.username === 'string' ? state.user.username.trim() : '';
-        const name = [firstName, lastName].filter(Boolean).join(' ') || 'Listener';
-        profile.hidden = false;
-        profileName.textContent = name;
-        profileName.title = name;
-        profileHandle.textContent = username ? `@${username}` : '';
-        profileHandle.hidden = !username;
-        profileInitial.textContent = Array.from(firstName || name)[0].toUpperCase();
-        setImage(profilePhoto, state.user.photo_url);
-        profileInitial.hidden = !profilePhoto.hidden;
         const track = admitted ? state.room?.track : null;
         const preparing = track?.ready === false;
         const playing = Boolean(track && !preparing && state.room.playback?.status === 'playing');
         const playback = !track ? 'idle' : preparing ? 'preparing' : playing ? 'playing' : 'paused';
         screen.dataset.playback = playback;
+        art.hidden = !track;
         trackPreview.hidden = !track;
-        emptyPreview.hidden = Boolean(track);
-        emptyTitle.textContent = connecting ? 'Checking your room' : 'Nothing playing yet';
-        emptyDescription.hidden = connecting;
-        title.textContent = !track ? 'Your room\nis ready.'
-            : preparing ? 'Your track\nis on its way.'
-                : playing ? 'Your room\nis playing.' : 'Your room\nis ready.';
-        description.textContent = !track ? 'Join to search and build your queue.'
+        title.textContent = connecting ? 'Opening your room' : 'Join your room';
+        description.textContent = connecting ? 'Connecting…' : !track ? 'Find a song or add to the queue.'
             : preparing ? 'The next track is getting ready.'
-                : playing ? 'Pick up the current track.'
-                    : 'Playback is paused. Your queue is ready.';
+                : playing ? 'Pick up the current track.' : 'Playback is paused.';
         primaryLabel.textContent = connecting ? 'Connecting…' : playing ? 'Start listening' : 'Join room';
         primaryIcon.setAttribute('href', `/static/assets/icons.svg?v=90#${playing ? 'volume' : 'music'}`);
         if (track) {
@@ -265,8 +248,7 @@ export function createSessionScreen({startListening}) {
         const revoked = state.permissions.userId && hadWriteAccess && !state.permissions.allowsWriteToPM;
         if (revoked) writePromptDismissed = false;
         if (state.permissions.userId) hadWriteAccess = state.permissions.allowsWriteToPM;
-        if (admitted && revoked && screen.hidden) show('listening_required');
-        else renderListeningContext();
+        renderListeningContext();
     });
 
     function show(code, message) {
@@ -285,8 +267,7 @@ export function createSessionScreen({startListening}) {
         passwordForm.hidden = !passwordRequired;
         screen.dataset.state = code === 'listening_required' ? 'listening' : code === 'connecting' ? 'connecting' : 'blocked';
         screen.setAttribute('aria-busy', String(Boolean(view.loading)));
-        profile.hidden = true;
-        emptyPreview.hidden = true;
+        art.hidden = code === 'connecting';
         delete screen.dataset.playback;
         trackPreview.hidden = true;
         cover.hidden = true;
@@ -397,6 +378,9 @@ export function createSessionScreen({startListening}) {
         screen.hidden = true;
         if (writeNotice.open) writeNotice.close();
         app.hidden = false;
+        entered = true;
+        rememberEntry();
+        emit('session-visible');
         document.body.classList.remove('session-blocked');
         for (const node of document.body.children) if (node !== screen && node.tagName !== 'SCRIPT') node.inert = false;
         if (screen.contains(document.activeElement)) document.getElementById('workspace').focus({preventScroll: true});
@@ -414,13 +398,24 @@ export function createSessionScreen({startListening}) {
             toggle.setAttribute('aria-pressed', 'false');
         }
         admitted = true;
-        if (!state.joinedListening) show('listening_required');
-        else reveal();
+        const restoring = !entered && state.permissions.userId && previousListener === String(state.permissions.userId);
+        if (!entered && !restoring && !state.joinedListening) show('listening_required');
+        else {
+            reveal();
+            if (restoring && !state.joinedListening) startListening();
+        }
     });
     on('listening', () => {
         if (!admitted || state.stopped || state.sessionFailure) return;
         if (state.joinedListening && currentCode === 'listening_required') reveal();
-        else if (!state.joinedListening && state.audioBlocked) show('listening_required');
+        if (state.joinedListening && entered) rememberEntry();
+    });
+    on('sleep-expired', () => {
+        previousListener = '';
+        try {
+            sessionStorage.removeItem(entryKey);
+        } catch { /* The current session still respects the timer without storage. */
+        }
     });
     on('authentication-failed', error => show(error.code === 'invalid_start_param' ? 'signed_room_mismatch' : error.code, error.message));
     on('session-ended', message => show('session_moved', message));

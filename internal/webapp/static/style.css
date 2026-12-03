@@ -3356,7 +3356,7 @@ body.using-keyboard .player.is-expanded .player-shortcuts .icon-button:focus-vis
 }
 
 .listen-banner .button {
-    min-height: 38px;
+    min-height: 44px;
     padding: 8px 12px;
     border-radius: 999px;
 }
@@ -3372,6 +3372,16 @@ body.using-keyboard .player.is-expanded .player-shortcuts .icon-button:focus-vis
 
 .listen-banner strong {
     font-size: 13px;
+}
+
+body:has(.player.is-expanded) .listen-banner {
+    left: 50%;
+    right: auto;
+    top: calc(var(--viewport-top) + var(--safe-top) + 72px);
+    bottom: auto;
+    width: min(440px, calc(100vw - var(--safe-left) - var(--safe-right) - 32px));
+    max-width: none;
+    transform: translateX(-50%);
 }
 
 .conversation-panel {
@@ -4261,46 +4271,6 @@ dialog .choice-trigger {
     gap: 24px;
 }
 
-.session-header .brand {
-    display: flex;
-    min-width: 0;
-    font-size: 22px;
-}
-
-.session-header .brand > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.session-header .bot-brand {
-    flex: 1;
-    gap: 10px;
-}
-
-.bot-brand .bot-avatar {
-    width: 36px;
-    height: 36px;
-}
-
-.bot-brand-copy {
-    min-width: 0;
-}
-
-.bot-brand-copy > strong {
-    display: block;
-    font-size: 18px;
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.bot-brand .bot-active {
-    font-size: 11px;
-    white-space: normal;
-}
-
 .session-status {
     display: inline-flex;
     align-items: center;
@@ -4317,46 +4287,6 @@ dialog .choice-trigger {
     flex: 0 0 auto;
     border-radius: 50%;
     background: var(--accent);
-}
-
-.session-profile {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-    max-width: 48%;
-}
-
-.session-avatar {
-    width: 40px;
-    height: 40px;
-}
-
-.session-avatar > #session-profile-photo {
-    width: 100%;
-    height: 100%;
-}
-
-.session-profile-copy {
-    min-width: 0;
-}
-
-.session-profile-copy strong, .session-profile-copy span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.session-profile-copy strong {
-    font-size: 14px;
-    font-weight: 600;
-}
-
-.session-profile-copy span {
-    font-size: 12px;
-    color: var(--muted);
-    margin-top: 3px;
 }
 
 .session-notice.is-entry .session-status {
@@ -4396,11 +4326,33 @@ dialog .choice-trigger {
 }
 
 .session-notice.is-entry .session-copy h1 {
-    font-size: clamp(36px, 4.2vw, 54px);
+    font-size: clamp(28px, 3vw, 36px);
     line-height: 1.1;
     letter-spacing: -.035em;
     overflow-wrap: anywhere;
-    margin-bottom: 20px;
+    margin-bottom: 8px;
+}
+
+.session-notice.is-entry .session-frame {
+    width: min(100%, 520px);
+    justify-content: center;
+}
+
+.session-notice.is-entry .session-layout {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 20px;
+    padding-block: 24px;
+}
+
+.session-notice.is-entry .session-copy {
+    display: contents;
+}
+
+.session-notice.is-entry .session-intro {
+    order: 1;
 }
 
 .session-intro > p {
@@ -4466,17 +4418,49 @@ dialog .choice-trigger {
 }
 
 .session-notice.is-entry .session-actions {
-    max-width: 350px;
+    order: 3;
+    width: 100%;
+    max-width: none;
     gap: 12px;
+    margin: 0;
 }
 
 .session-notice.is-entry .session-actions .button {
     width: 100%;
+    min-height: 64px;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 10px 12px 10px 10px;
+    border-radius: 16px;
+    font-size: 16px;
+    font-weight: 650;
+}
+
+.session-notice.is-entry .session-actions .button > .icon {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 10px;
+    border-radius: 12px;
+    background: color-mix(in srgb, currentColor 13%, transparent);
+}
+
+.session-notice.is-entry #session-primary-label {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+}
+
+.session-notice.is-entry .session-actions .button > .session-action-arrow {
+    width: 36px;
+    height: 36px;
+    padding: 9px;
+    border-radius: 50%;
 }
 
 .session-notice.is-entry .session-actions .text-button {
     margin-inline: auto;
-    font-size: 13px;
+    font-size: 14px;
     min-height: 44px;
 }
 
@@ -4489,11 +4473,11 @@ dialog .choice-trigger {
     font-size: 14px;
 }
 
-.session-track, .session-empty {
+.session-track {
     min-width: 0;
 }
 
-.session-track > strong, .session-empty > strong {
+.session-track > strong {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
@@ -4505,7 +4489,7 @@ dialog .choice-trigger {
     letter-spacing: -.02em;
 }
 
-.session-track > p, .session-empty > p {
+.session-track > p {
     margin-top: 6px;
     font-size: 14px;
     line-height: 1.5;
@@ -4544,13 +4528,20 @@ dialog .choice-trigger {
 }
 
 .session-notice.is-entry .session-art {
+    order: 2;
     width: 100%;
-    max-width: 368px;
-    justify-self: center;
-    padding: 20px;
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
     border-radius: var(--radius);
     background: var(--glass);
     box-shadow: var(--shadow-surface);
+}
+
+.session-notice.is-entry .session-art[hidden] {
+    display: none;
 }
 
 .session-sleeve {
@@ -4558,7 +4549,7 @@ dialog .choice-trigger {
 }
 
 .session-notice.is-entry .session-sleeve {
-    margin-bottom: 20px;
+    margin: 0;
 }
 
 .session-cover {
@@ -4618,26 +4609,8 @@ dialog .choice-trigger {
     display: block;
 }
 
-.session-notice.is-entry .record-lock, .session-notice.is-entry .session-art-caption {
+.session-notice.is-entry .record-lock {
     display: none;
-}
-
-.session-art-caption {
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--muted);
-    text-align: center;
-    margin: 20px 0 0;
-}
-
-.session-footer {
-    display: flex;
-    justify-content: space-between;
-    gap: 16px;
-    padding-top: 20px;
-    border-top: 1px solid var(--line);
-    color: var(--muted);
-    font-size: 12px;
 }
 
 @media (max-width: 699px) {
@@ -4647,19 +4620,6 @@ dialog .choice-trigger {
 
     .session-header {
         gap: 16px;
-    }
-
-    .session-header .brand {
-        font-size: 20px;
-    }
-
-    .session-profile {
-        gap: 8px;
-    }
-
-    .session-avatar {
-        width: 34px;
-        height: 34px;
     }
 
     .session-status {
@@ -4681,28 +4641,14 @@ dialog .choice-trigger {
     }
 
     .session-notice.is-entry .session-layout {
-        flex: none;
-        align-content: start;
-        gap: 24px;
-        padding-block: 32px;
-    }
-
-    .session-footer {
-        margin-top: auto;
-    }
-
-    .session-notice.is-entry .session-copy {
-        display: contents;
-    }
-
-    .session-notice.is-entry .session-intro {
-        grid-row: 1;
+        gap: 18px;
+        padding-block: 24px;
     }
 
     .session-notice.is-entry .session-copy h1 {
-        font-size: clamp(30px, 8.6vw, 36px);
+        font-size: clamp(28px, 8vw, 34px);
         line-height: 1.12;
-        margin-bottom: 16px;
+        margin-bottom: 8px;
     }
 
     .session-notice.is-entry .session-intro > p {
@@ -4711,13 +4657,9 @@ dialog .choice-trigger {
     }
 
     .session-notice.is-entry .session-art {
-        grid-row: 2;
-        max-width: none;
-        display: grid;
-        grid-template-columns: 104px minmax(0, 1fr);
-        align-items: center;
-        gap: 16px;
-        padding: 16px;
+        grid-template-columns: 72px minmax(0, 1fr);
+        gap: 12px;
+        padding: 12px;
     }
 
     .session-notice.is-entry .session-sleeve {
@@ -4728,11 +4670,11 @@ dialog .choice-trigger {
         width: 100%;
     }
 
-    .session-track > strong, .session-empty > strong {
+    .session-track > strong {
         font-size: 17px;
     }
 
-    .session-track > p, .session-empty > p {
+    .session-track > p {
         font-size: 13px;
     }
 
@@ -4743,17 +4685,11 @@ dialog .choice-trigger {
     }
 
     .session-notice.is-entry .session-actions {
-        grid-row: 3;
-        max-width: none;
-        margin: 0;
+        width: 100%;
     }
 
     .session-notice.is-entry .session-actions .button {
         flex-basis: 100%;
-    }
-
-    .session-art-caption {
-        display: none;
     }
 
     .session-copy h1 {
@@ -4798,13 +4734,9 @@ dialog .choice-trigger {
     }
 
     .session-notice.is-entry .session-art {
-        grid-template-columns: 80px minmax(0, 1fr);
+        grid-template-columns: 64px minmax(0, 1fr);
         gap: 12px;
         padding: 12px;
-    }
-
-    .session-profile {
-        max-width: 44%;
     }
 }
 
