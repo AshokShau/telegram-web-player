@@ -338,12 +338,16 @@ func trackDataFromCache(track *utils.PlayerCache) *TrackData {
 func streamURL(chatID int64, trackID, filePath string) string {
 	version := "missing"
 	if utils.TelegramMessageRegex.MatchString(filePath) {
-		digest := sha256.Sum256([]byte(filePath))
-		version = hex.EncodeToString(digest[:8])
+		version = telegramStreamVersion(filePath)
 	} else if info, err := os.Stat(filePath); err == nil {
 		version = streamVersion(filePath, info)
 	}
 	return "/stream?track_id=" + url.QueryEscape(trackID) + "&chat_id=" + strconv.FormatInt(chatID, 10) + "&v=" + version
+}
+
+func telegramStreamVersion(link string) string {
+	digest := sha256.Sum256([]byte(link))
+	return hex.EncodeToString(digest[:8])
 }
 
 func streamVersion(filePath string, info os.FileInfo) string {

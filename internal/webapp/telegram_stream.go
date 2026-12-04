@@ -100,6 +100,7 @@ func streamTelegram(w http.ResponseWriter, r *http.Request, link string) {
 		}
 	}
 	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Stream-Version", telegramStreamVersion(link))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Length", strconv.FormatInt(end-start+1, 10))
 	w.Header().Set("Accept-Ranges", "bytes")
