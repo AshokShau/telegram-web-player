@@ -49,9 +49,10 @@ type MusicArtistPage struct {
 }
 
 type MusicHomeShelf struct {
-	Title    string            `json:"title"`
-	Subtitle string            `json:"subtitle,omitempty"`
-	Items    []MusicCollection `json:"items"`
+	Title    string              `json:"title"`
+	Subtitle string              `json:"subtitle,omitempty"`
+	Items    []MusicCollection   `json:"items,omitempty"`
+	Songs    []utils.GetUrlTrack `json:"songs,omitempty"`
 }
 
 type MusicShelves struct {
@@ -188,6 +189,36 @@ func musicHomeShelves(ctx context.Context, region string) ([]MusicHomeShelf, []u
 	return shelves, trending, title, nil
 }
 
+func musicHomeTrack(item map[string]any) utils.GetUrlTrack {
+	if track := musicTrack(item); track.Id != "" {
+		return track
+	}
+	renderer := dig(item, "musicTwoRowItemRenderer")
+	id := digStr(renderer, "navigationEndpoint", "watchEndpoint", "videoId")
+	if !musicID.MatchString(id) {
+		id = digStr(renderer, "title", "runs", 0, "navigationEndpoint", "watchEndpoint", "videoId")
+	}
+	if !musicID.MatchString(id) {
+		return utils.GetUrlTrack{}
+	}
+	title, metadata := musicText(dig(renderer, "title")), musicText(dig(renderer, "subtitle"))
+	if title == "" {
+		return utils.GetUrlTrack{}
+	}
+	parts := strings.Split(metadata, " • ")
+	var duration int32
+	for _, part := range parts {
+		if strings.Contains(part, ":") {
+			duration = parseDuration(part)
+			if duration > 0 {
+				break
+			}
+		}
+	}
+	cover := musicArtworkURL(bestYouTubeThumbnail(id, digArray(renderer, "thumbnailRenderer", "musicThumbnailRenderer", "thumbnail", "thumbnails")))
+	return utils.GetUrlTrack{Id: id, Url: ytWatchURL + id, Title: title, Channel: strings.TrimSpace(parts[0]), Thumbnail: cover, Duration: duration, Platform: utils.YouTube}
+}
+
 func parseMusicHome(data map[string]any) ([]MusicHomeShelf, []utils.GetUrlTrack, string) {
 	sections := digArray(data, "contents", "singleColumnBrowseResultsRenderer", "tabs", 0, "tabRenderer", "content", "sectionListRenderer", "contents")
 	var shelves []MusicHomeShelf
@@ -208,6 +239,8 @@ func parseMusicHome(data map[string]any) ([]MusicHomeShelf, []utils.GetUrlTrack,
 		}
 		var collections []MusicCollection
 		localSeen := make(map[string]bool)
+		var songs []utils.GetUrlTrack
+		localSongs := make(map[string]bool)
 		for _, item := range items {
 			renderer := dig(item, "musicTwoRowItemRenderer")
 			id := digStr(renderer, "navigationEndpoint", "browseEndpoint", "browseId")
@@ -226,30 +259,31 @@ func parseMusicHome(data map[string]any) ([]MusicHomeShelf, []utils.GetUrlTrack,
 				localSeen[id] = true
 				collections = append(collections, collection)
 			}
-			if len(collections) == 6 {
+			if kind == "" {
+				track := musicHomeTrack(item)
+				if track.Id != "" && track.Title != "" && track.Duration > 0 && track.Thumbnail != "" && !localSongs[track.Id] {
+					localSongs[track.Id] = true
+					songs = append(songs, track)
+				}
+			}
+			if len(collections) == 6 || len(songs) == 12 {
 				break
 			}
 		}
-		if len(collections) >= 3 && len(shelves) < 4 {
+		if trending == nil && strings.Contains(strings.ToLower(title), "trending") && len(songs) >= 3 {
+			trending = append(trending, songs[:min(9, len(songs))]...)
+			trendingTitle = title
+		}
+		if len(shelves) >= 8 {
+			continue
+		}
+		if len(collections) >= 3 {
 			shelves = append(shelves, MusicHomeShelf{Title: title, Subtitle: musicText(dig(header, "strapline")), Items: collections})
 			for _, collection := range collections {
 				seen[collection.ID] = true
 			}
-		}
-		if trending == nil && strings.Contains(strings.ToLower(title), "trending") {
-			for _, item := range items {
-				if track := musicTrack(item); track.Id != "" && track.Title != "" {
-					trending = append(trending, track)
-				}
-				if len(trending) == 9 {
-					break
-				}
-			}
-			if len(trending) >= 3 {
-				trendingTitle = title
-			} else {
-				trending = nil
-			}
+		} else if len(songs) >= 3 && !strings.Contains(strings.ToLower(title), "trending") {
+			shelves = append(shelves, MusicHomeShelf{Title: title, Subtitle: musicText(dig(header, "strapline")), Songs: songs})
 		}
 	}
 	return shelves, trending, trendingTitle

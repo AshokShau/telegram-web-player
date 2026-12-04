@@ -183,7 +183,7 @@ function participant(user, {voiceParticipant = false} = {}) {
     return row;
 }
 
-const wideLayout = matchMedia('(min-width: 1100px)');
+const wideLayout = matchMedia('(min-width: 1100px) and (min-height: 651px)');
 const viewTitles = new Map([['home', 'SyncTune'], ['search', 'Search'], ['queue', 'Queue'], ['library', 'Library'], ['playlist', 'Playlist'], ['music-collection', 'Collection'], ['artists', 'Artists'], ['artist', 'Artist'], ['profile', 'Settings'], ['settings', 'Settings'], ['mix', 'Similar tracks'], ['history', 'Recently played']]);
 const settingsTitles = new Map([['account', 'Account'], ['playback', 'Playback'], ['appearance', 'Appearance'], ['room', 'Room settings'], ['partner', 'Partner access']]);
 let settingsSection = 'playback';
@@ -253,6 +253,7 @@ function navigate(view, {focus = true} = {}) {
     }
     dom['workspace'].scrollTop = 0;
     updateHomeDock();
+    if (view === 'home') requestAnimationFrame(refreshShelfScroll);
     if (focus) dom['workspace'].focus({preventScroll: true});
     if (view === 'search') dom['search-input'].focus({preventScroll: true});
     if (view === 'library' && state.libraryStatus === 'idle') loadLibrary();
@@ -550,6 +551,7 @@ function renderPermissions() {
     renderChatStatus();
     choices.refresh();
     if (!dom['home-trending'].hidden) refreshTracks('home-trending-tracks');
+    for (const id of songShelfMounts) refreshTracks(id);
 }
 
 function renderRoom() {
@@ -703,8 +705,8 @@ function renderHistory() {
     for (const button of document.querySelectorAll('[data-action="clear-history"]')) button.hidden = !state.history.length;
     dom['home-recent'].hidden = !state.history.length;
     document.getElementById('library-recent-section').hidden = !state.history.length;
-    dom['home-recent'].querySelector('[data-nav="history"]').hidden = state.history.length <= 3;
-    if (state.history.length) renderTracks('home-recent-tracks', state.history.slice(0, 3), {history: true});
+    dom['home-recent'].querySelector('[data-nav="history"]').hidden = state.history.length <= 4;
+    if (state.history.length) renderTracks('home-recent-tracks', state.history.slice(0, 4), {history: true});
     else if (dom['home-recent-tracks'].childNodes.length) dom['home-recent-tracks'].replaceChildren();
     for (const id of ['recent-tracks', 'library-recent-tracks']) {
         if (state.history.length) renderTracks(id, state.history, {history: true});
@@ -718,9 +720,9 @@ const musicCollections = new Map();
 const musicShelvesTTL = 10 * 60 * 1000;
 const musicShelvesKey = `music-shelves:${state.roomId}`;
 const cachedMusicShelves = preferences.get(musicShelvesKey);
-const savedMusicShelves = cachedMusicShelves?.version === 2 ? cachedMusicShelves : null;
+const savedMusicShelves = cachedMusicShelves?.version === 3 ? cachedMusicShelves : null;
 let musicShelves = {
-    version: 2,
+    version: 3,
     status: savedMusicShelves ? 'ready' : 'idle',
     loadedAt: 0,
     usedHistory: false,
@@ -741,6 +743,7 @@ if (!Array.isArray(musicShelves.artists) || musicShelves.artists.some(artist => 
 }
 let musicShelvesAbort = null, musicCollectionAbort = null, musicCollectionTracks = [];
 let artistAbort = null, artistSongs = [], activeArtist = null, collectionReturn = 'home';
+const songShelfMounts = [];
 
 function backView() {
     return state.view === 'settings' ? 'profile' : state.view === 'playlist' ? 'library' : state.view === 'music-collection' ? collectionReturn : state.view === 'artist' ? 'artists' : 'home';
@@ -839,24 +842,8 @@ function collectionCard(item) {
     }, [image, element('strong', {text: item.title}), element('span', {text: item.artist || (item.kind === 'album' ? 'Album' : item.kind === 'mix' ? 'Mix' : 'Playlist')})]);
 }
 
-function discoveryShelf(shelf, index) {
-    const heading = element('h2', {id: `home-discovery-title-${index}`, text: shelf.title});
-    const copy = element('div');
-    if (shelf.subtitle) copy.append(element('p', {class: 'shelf-subtitle', text: shelf.subtitle}));
-    copy.append(heading);
-    return element('section', {
-        class: 'music-section music-shelf home-discovery-shelf',
-        'aria-labelledby': heading.id
-    }, [
-        element('div', {class: 'section-heading'}, [copy]),
-        element('div', {class: 'music-shelf-list'}, shelf.items.map(collectionCard))
-    ]);
-}
-
-function renderMusicShelves() {
-    musicCollections.clear();
-    dom['home-discovery-shelves'].replaceChildren(...(musicShelves.home || []).map(discoveryShelf));
-    const trending = (musicShelves.trending || []).map(song => ({
+function discoveryTrack(song) {
+    return {
         id: song.id,
         title: song.title,
         artist: song.channel,
@@ -864,7 +851,69 @@ function renderMusicShelves() {
         duration: song.duration,
         platform: song.platform,
         url: song.url
-    }));
+    };
+}
+
+function updateShelfScroll(section) {
+    const list = section.querySelector('.music-shelf-list');
+    if (!list) return;
+    const [back, next] = section.querySelectorAll('.shelf-controls button');
+    const last = Math.max(0, list.scrollWidth - list.clientWidth);
+    back.disabled = list.scrollLeft <= 1;
+    next.disabled = list.scrollLeft >= last - 1;
+}
+
+function refreshShelfScroll() {
+    document.querySelectorAll('.home-discovery-shelf:not(.is-songs)').forEach(updateShelfScroll);
+}
+
+window.addEventListener('resize', refreshShelfScroll, {passive: true});
+on('dispose', () => window.removeEventListener('resize', refreshShelfScroll));
+
+function discoveryShelf(shelf, index) {
+    const songs = (Array.isArray(shelf.songs) ? shelf.songs : []).map(discoveryTrack).filter(allowedDuration);
+    const items = Array.isArray(shelf.items) ? shelf.items : [];
+    if (!shelf.title || !songs.length && !items.length) return null;
+    const heading = element('h2', {id: `home-discovery-title-${index}`, text: shelf.title});
+    const copy = element('div');
+    if (shelf.subtitle) copy.append(element('p', {class: 'shelf-subtitle', text: shelf.subtitle}));
+    copy.append(heading);
+    const listId = `home-discovery-songs-${index}`;
+    const list = songs.length ? element('div', {id: listId, class: 'track-list discovery-song-grid'}) : element('div', {class: 'music-shelf-list'}, items.map(collectionCard));
+    const controls = songs.length ? [] : [element('div', {class: 'shelf-controls'}, [
+        actionButton('scroll-shelf', `Scroll ${shelf.title} back`, 'chevron-right', {'data-direction': '-1'}),
+        actionButton('scroll-shelf', `Scroll ${shelf.title} forward`, 'chevron-right', {'data-direction': '1'})
+    ])];
+    const section = element('section', {
+        class: `music-section music-shelf home-discovery-shelf${songs.length ? ' is-songs' : ''}`,
+        'aria-labelledby': heading.id
+    }, [
+        element('div', {class: 'section-heading'}, [copy, ...controls]),
+        list
+    ]);
+    return {section, songs, listId, list};
+}
+
+function renderMusicShelves() {
+    musicCollections.clear();
+    for (const id of songShelfMounts) {
+        renderTracks(id, []);
+        delete dom[id];
+    }
+    songShelfMounts.length = 0;
+    const shelves = (musicShelves.home || []).map(discoveryShelf).filter(Boolean);
+    dom['home-discovery-shelves'].replaceChildren(...shelves.map(shelf => shelf.section));
+    for (const shelf of shelves) {
+        if (shelf.songs.length) {
+            dom[shelf.listId] = shelf.list;
+            songShelfMounts.push(shelf.listId);
+            renderTracks(shelf.listId, shelf.songs);
+        } else {
+            shelf.list.addEventListener('scroll', () => updateShelfScroll(shelf.section), {passive: true});
+        }
+    }
+    requestAnimationFrame(refreshShelfScroll);
+    const trending = (musicShelves.trending || []).map(discoveryTrack);
     dom['home-trending'].hidden = !trending.length;
     text('home-trending-title', musicShelves.trendingTitle || 'Trending songs');
     if (trending.length) renderTracks('home-trending-tracks', trending);
@@ -1661,7 +1710,7 @@ function renderVoiceLocal() {
 }
 
 const pendingActions = new Map();
-const localActions = new Set(['select-playlist', 'workspace-back', 'toggle-passcode', 'expand-player', 'collapse-player', 'open-lyrics', 'open-listeners', 'close-listeners', 'open-chat', 'close-chat', 'open-voice', 'voice-settings', 'clear-search', 'sleep-focus', 'max-volume', 'cancel-dialog', 'open-settings', 'create-playlist', 'rename-playlist', 'save-track', 'save-current', 'share-track', 'share-current', 'repeat-track', 'shuffle-queue', 'clear-queue', 'stop-room', 'clear-history', 'remove-history', 'find-music', 'write-access', 'toggle-autoplay', 'track-menu', 'player-menu', 'open-music-collection', 'open-music-artist', 'play-music-artist', 'retry-music-discovery']);
+const localActions = new Set(['select-playlist', 'workspace-back', 'toggle-passcode', 'expand-player', 'collapse-player', 'open-lyrics', 'open-listeners', 'close-listeners', 'open-chat', 'close-chat', 'open-voice', 'voice-settings', 'clear-search', 'sleep-focus', 'max-volume', 'cancel-dialog', 'open-settings', 'create-playlist', 'rename-playlist', 'save-track', 'save-current', 'share-track', 'share-current', 'repeat-track', 'shuffle-queue', 'clear-queue', 'stop-room', 'clear-history', 'remove-history', 'find-music', 'write-access', 'toggle-autoplay', 'track-menu', 'player-menu', 'open-music-collection', 'open-music-artist', 'retry-music-discovery', 'scroll-shelf']);
 let sharing = false;
 
 async function shareTrack(track) {
@@ -1828,6 +1877,14 @@ const actions = {
     'rename-playlist': renamePlaylist,
     'delete-playlist': deletePlaylist,
     'open-music-collection': button => openMusicCollection(button.dataset.collection),
+    'scroll-shelf': button => {
+        const list = button.closest('.home-discovery-shelf')?.querySelector('.music-shelf-list');
+        if (!list) return;
+        const card = list.firstElementChild;
+        const stride = (card?.getBoundingClientRect().width || 160) + 14;
+        const count = Math.max(1, Math.floor(list.clientWidth / stride));
+        list.scrollBy({left: Number(button.dataset.direction) * stride * count, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
+    },
     'open-music-artist': button => openMusicArtist(button.dataset.artist),
     'play-music-artist': playMusicArtist,
     'play-music-collection': button => playMusicCollection(Number(button.dataset.index) || 0),
@@ -2168,6 +2225,7 @@ on('permissions', () => {
 on('session-visible', () => {
     renderProfile();
     if (state.permissions.userId && state.libraryStatus === 'idle') loadLibrary();
+    requestAnimationFrame(refreshShelfScroll);
 });
 on('session-ready', renderListening);
 on('fullscreen', () => {

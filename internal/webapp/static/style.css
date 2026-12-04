@@ -1141,6 +1141,17 @@ body[data-view="home"] #home-recommendations.is-up-next {
     }
 }
 
+@container (min-width: 600px) {
+    #home-recent-tracks {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 24px;
+    }
+
+    #home-recent-tracks > .track-row:nth-child(2)::before {
+        display: none;
+    }
+}
+
 .library-section > h2 {
     margin-bottom: 12px;
 }
@@ -1158,6 +1169,18 @@ body[data-view="home"] #home-recommendations.is-up-next {
     align-items: center;
     gap: 8px;
     font-size: var(--type-section);
+}
+
+#home-view .section-heading h2 {
+    font-size: 18px;
+    line-height: 1.35;
+    letter-spacing: -.015em;
+}
+
+@media (max-width: 699px) {
+    #home-view .section-heading h2 {
+        font-size: 16px;
+    }
 }
 
 .section-heading p {
@@ -7089,6 +7112,56 @@ body:not(.using-keyboard) .player.is-expanded :is(button, input[type="range"]):f
     align-items: flex-end;
 }
 
+.shelf-controls {
+    display: flex;
+    gap: 6px;
+    flex: none;
+}
+
+.shelf-controls .icon-button {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--line);
+    background: var(--control);
+    color: var(--text);
+}
+
+.shelf-controls [data-direction="-1"] .icon {
+    transform: rotate(180deg);
+}
+
+.home-discovery-shelf .discovery-song-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 20px;
+}
+
+@container (min-width: 620px) {
+    .home-discovery-shelf .discovery-song-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .discovery-song-grid > .track-row:nth-child(2)::before {
+        display: none;
+    }
+}
+
+@container (min-width: 960px) {
+    .home-discovery-shelf .discovery-song-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .discovery-song-grid > .track-row:nth-child(3)::before {
+        display: none;
+    }
+}
+
+@media (max-width: 699px) {
+    .shelf-controls {
+        display: none;
+    }
+}
+
 .home-discovery-shelf .shelf-subtitle {
     margin-bottom: 4px;
     color: var(--muted);
@@ -7388,6 +7461,8 @@ body:not(.using-keyboard) .player.is-expanded :is(button, input[type="range"]):f
         grid-template-rows: var(--header-height) minmax(0, 1fr) var(--footer-height);
     }
 
+    .primary-nav .tablet-queue { display: flex; }
+    #queue-mount .queue-rail { overflow: visible; }
     .topbar { padding-inline: 8px; }
     .room-presence, .sidebar-section-heading, .sidebar-playlists, .sidebar-bottom { display: none; }
     #home-view > .now-feature:not(.is-empty) { grid-template-columns: 120px minmax(0, 1fr); padding: 12px; }
@@ -7406,9 +7481,10 @@ body:not(.using-keyboard) .player.is-expanded :is(button, input[type="range"]):f
     .player:not(.is-expanded) .play-button { width: 44px; height: 44px; }
 
     .player.is-expanded {
-        grid-template-columns: minmax(0, min(38vw, 290px)) minmax(0, 1fr);
+        grid-template-columns: minmax(0, min(38vw, 290px)) minmax(0, min(48vw, 520px));
         grid-template-rows: 32px minmax(32px, 1fr) 44px 52px 40px 44px;
-        gap: 4px 20px;
+        gap: 4px clamp(20px, 4vw, 48px);
+        justify-content: center;
         align-content: stretch;
         padding: calc(var(--safe-top) + 8px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 8px) calc(var(--safe-left) + 16px);
     }
@@ -7493,9 +7569,16 @@ body:not(.using-keyboard) .player.is-expanded :is(button, input[type="range"]):f
     width: 100%;
 }
 
-#home-open-action {
-    flex: 1;
+#home-view > .now-feature:not(.is-empty) .feature-actions > .button {
+    flex: 0 1 148px;
+    min-width: 130px;
     justify-content: center;
+}
+
+@media (min-width: 700px) and (max-width: 1099px) {
+    #home-view > .now-feature:not(.is-empty) .feature-actions {
+        grid-column: 1 / -1;
+    }
 }
 
 #home-view > .now-feature.is-empty .feature-actions {
@@ -7534,8 +7617,13 @@ body:not(.using-keyboard) .player.is-expanded :is(button, input[type="range"]):f
     #home-view > .now-feature:not(.is-empty) .feature-actions {
         grid-column: 1 / -1;
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 10px;
+    }
+
+    #home-view > .now-feature:not(.is-empty) .feature-actions > .button {
+        width: 100%;
+        min-width: 0;
     }
 
     #home-view > .now-feature:not(.is-empty) #home-play-action {
