@@ -118,6 +118,10 @@ func streamHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	filePath := track.FilePath
+	if downloader.DownloadClient != nil && utils.TelegramMessageRegex.MatchString(filePath) {
+		streamTelegram(w, r, filePath)
+		return
+	}
 	if strings.HasPrefix(filePath, "http://") || strings.HasPrefix(filePath, "https://") {
 		http.Redirect(w, r, filePath, http.StatusFound)
 		return

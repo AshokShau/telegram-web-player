@@ -337,7 +337,10 @@ func trackDataFromCache(track *utils.PlayerCache) *TrackData {
 
 func streamURL(chatID int64, trackID, filePath string) string {
 	version := "missing"
-	if info, err := os.Stat(filePath); err == nil {
+	if utils.TelegramMessageRegex.MatchString(filePath) {
+		digest := sha256.Sum256([]byte(filePath))
+		version = hex.EncodeToString(digest[:8])
+	} else if info, err := os.Stat(filePath); err == nil {
 		version = streamVersion(filePath, info)
 	}
 	return "/stream?track_id=" + url.QueryEscape(trackID) + "&chat_id=" + strconv.FormatInt(chatID, 10) + "&v=" + version
@@ -382,7 +385,7 @@ func (m *WebAppPlayerManager) GetRoomStateData(c *td.Client, chatID int64) RoomS
 		}
 
 		var audioURL string
-		if !strings.EqualFold(playingTrack.Platform, utils.Spotify) && playingTrack.FilePath != "" && (strings.HasPrefix(playingTrack.FilePath, "http://") || strings.HasPrefix(playingTrack.FilePath, "https://")) {
+		if !strings.EqualFold(playingTrack.Platform, utils.Spotify) && !utils.TelegramMessageRegex.MatchString(playingTrack.FilePath) && playingTrack.FilePath != "" && (strings.HasPrefix(playingTrack.FilePath, "http://") || strings.HasPrefix(playingTrack.FilePath, "https://")) {
 			audioURL = playingTrack.FilePath
 		} else {
 			audioURL = streamURL(chatID, playingTrack.TrackID, playingTrack.FilePath)

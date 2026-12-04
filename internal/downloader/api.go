@@ -179,6 +179,9 @@ func (a *apiData) downloadTrack(info *utils.TrackInfo, video bool) (string, erro
 	if a.ApiUrl != "" && strings.Contains(filePath, a.ApiUrl) {
 		return filePath, nil
 	}
+	if utils.TelegramMessageRegex.MatchString(filePath) {
+		return filePath, nil
+	}
 
 	if strings.EqualFold(info.Platform, utils.Spotify) || strings.EqualFold(info.Platform, utils.Apple) || strings.EqualFold(info.Platform, utils.Deezer) || strings.EqualFold(info.Platform, utils.Tidal) {
 		return dlSpotifyAudio(info.Id, filePath)

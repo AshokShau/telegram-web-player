@@ -17,11 +17,11 @@ import (
 	"ashokshau/tg-web/internal/downloader"
 	"ashokshau/tg-web/internal/webapp"
 	"context"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/AshokShau/gotdbot"
+	"github.com/xAmarnath/gogram/telegram"
 )
 
 //go:generate go run github.com/AshokShau/gotdbot/scripts/tools
@@ -42,23 +42,17 @@ func main() {
 		panic("failed to connect database: " + err.Error())
 	}
 
-	tdDir := "td"
-	_ = os.Remove(tdDir)
-
-	manager := gotdbot.NewClientManager("")
-	clientConfig := gotdbot.DefaultClientConfig()
-	clientConfig.AutoRetry = &gotdbot.AutoRetry{
-		ChatNotFound: true,
-		MaxFloodWait: 5 * time.Second,
-	}
-
-	clientConfig.UpdateWorkers = 8
-
-	clientConfig.DatabaseDirectory = tdDir
-	clientConfig.FilesDirectory = filepath.Join(downloadsDir, "main")
-	client, err := manager.RegisterClient(config.ApiId, config.ApiHash, config.Token, clientConfig)
+	client, err := gotdbot.NewClient(config.ApiId, config.ApiHash, config.Token, &gotdbot.ClientOpts{
+		AutoRetry:         &gotdbot.AutoRetry{ChatNotFound: true, MaxFloodWait: 5 * time.Second},
+		UpdateWorkers:     8,
+		DatabaseDirectory: "td",
+		FilesDirectory:    filepath.Join(downloadsDir, "main"),
+	})
 	if err != nil {
-		panic("failed to register client: " + err.Error())
+		panic("failed to create bot client: " + err.Error())
+	}
+	if err := client.Start(); err != nil {
+		panic("failed to start bot client: " + err.Error())
 	}
 	botEnabled := true
 	inlineFeedbackRate := int32(1)
@@ -76,32 +70,43 @@ func main() {
 		panic("failed to configure command menus: " + err.Error())
 	}
 
-	if config.DlBotToken != "" {
-		dlClientConfig := gotdbot.DefaultClientConfig()
-		dlClientConfig.AutoRetry = &gotdbot.AutoRetry{
-			ChatNotFound: true,
-		}
-		dlClientConfig.DatabaseDirectory = tdDir + "_dl"
-		dlClientConfig.FilesDirectory = filepath.Join(downloadsDir, "dl")
-		_ = os.Remove(dlClientConfig.DatabaseDirectory)
-
-		dlClient, err := manager.RegisterClient(config.ApiId, config.ApiHash, config.DlBotToken, dlClientConfig)
-		if err != nil {
-			client.Logger.Warnf("failed to register dl client: %s", err.Error())
-			downloader.DlBot = client
-		} else {
-			downloader.DlBot = dlClient
-			dlClient.Logger.Infof("dl client registered")
-		}
-	}
+	startDownloadClient(client)
 
 	cleanupScheduler, stopCleanup := cleanup.Start(client)
 	bot.LoadModules(client, cleanupScheduler.CancelChat)
 	_, _ = client.SendMessage(config.LoggerId, "The bot has started!", nil)
 	webapp.RegisterRoutes(client, cleanupScheduler.CancelChat)
 
-	manager.Idle()
+	client.Idle()
+	if downloader.DownloadClient != nil {
+		_ = downloader.DownloadClient.Terminate()
+	}
 	stopCleanup()
 	_ = db.Instance.Close()
 	client.Logger.Info("The bot is shutting down...")
+}
+
+func startDownloadClient(bot *gotdbot.Client) {
+	if config.DlBotToken == "" {
+		return
+	}
+	client, err := telegram.NewClient(telegram.ClientConfig{
+		AppID: config.ApiId, AppHash: config.ApiHash,
+		MemorySession: true, DisableCache: true, NoUpdates: true,
+	})
+	if err != nil {
+		bot.Logger.Warnf("failed to create download client: %s", err)
+		return
+	}
+	if _, err := client.Conn(); err != nil {
+		bot.Logger.Warnf("failed to connect download client: %s", err)
+		_ = client.Terminate()
+		return
+	}
+	if err := client.LoginBot(config.DlBotToken); err != nil {
+		bot.Logger.Warnf("failed to start download client: %s", err)
+		_ = client.Terminate()
+		return
+	}
+	downloader.DownloadClient = client
 }

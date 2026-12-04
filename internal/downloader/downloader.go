@@ -37,11 +37,7 @@ func DlCachedTrack(cached *utils.PlayerCache, bot *td.Client, message *td.Messag
 			path, err = downloadTelegramFile(cached, bot)
 		}
 	} else {
-		dlBot := bot
-		if DlBot != nil {
-			dlBot = DlBot
-		}
-		path, err = downloadViaWrapper(cached, dlBot)
+		path, err = downloadViaWrapper(cached, bot)
 	}
 
 	if err != nil || path == "" || strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") {
@@ -75,7 +71,7 @@ func ValidPlaybackURL(platform, raw string) bool {
 	return ok && pattern.MatchString(raw)
 }
 
-func downloadViaWrapper(cached *utils.PlayerCache, dlBot *td.Client) (string, error) {
+func downloadViaWrapper(cached *utils.PlayerCache, bot *td.Client) (string, error) {
 	wrapper := NewDlWrapper(cached.URL)
 	if !wrapper.IsValid() {
 		return "", fmt.Errorf("invalid cached URL: %s", cached.URL)
@@ -91,8 +87,11 @@ func downloadViaWrapper(cached *utils.PlayerCache, dlBot *td.Client) (string, er
 		return "", err
 	}
 
-	if utils.TelegramMessageRegex.MatchString(path) {
-		return downloadFromTelegramMessage(dlBot, path)
+	if match := utils.TelegramMessageRegex.FindStringSubmatch(path); match != nil {
+		if DownloadClient != nil && match[1] != "" {
+			return path, nil
+		}
+		return downloadFromTelegramMessage(bot, path)
 	}
 
 	return path, nil

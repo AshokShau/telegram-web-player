@@ -7,6 +7,7 @@ require (
 	github.com/joho/godotenv v1.5.1
 	github.com/pion/webrtc/v4 v4.2.29
 	github.com/shirou/gopsutil/v3 v3.24.5
+	github.com/xAmarnath/gogram v1.8.1
 	go.mongodb.org/mongo-driver/v2 v2.10.1
 	golang.org/x/net v0.63.0
 	golang.org/x/sync v0.25.0

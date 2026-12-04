@@ -9,7 +9,7 @@
 package downloader
 
 import (
-	td "github.com/AshokShau/gotdbot"
+	"github.com/xAmarnath/gogram/telegram"
 )
 
-var DlBot *td.Client
+var DownloadClient *telegram.Client
