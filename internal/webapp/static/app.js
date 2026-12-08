@@ -273,7 +273,15 @@ function renderPageTitle() {
 
 function updateBackButton() {
     document.body.classList.toggle('conversation-open', state.chat.open || state.voice.open);
-    for (const panel of ['chat', 'voice']) for (const button of document.querySelectorAll(`[data-action="open-${panel}"]`)) button.setAttribute('aria-expanded', String(state[panel].open));
+    for (const panel of ['chat', 'voice']) for (const button of document.querySelectorAll(`[data-action="open-${panel}"][aria-controls]`)) {
+        const label = panel === 'voice' ? 'voice chat' : button.id === 'player-message-shortcut' ? 'room messages' : 'room chat';
+        button.setAttribute('aria-expanded', String(state[panel].open));
+        button.setAttribute('aria-label', `${state[panel].open ? 'Close' : 'Open'} ${label}`);
+    }
+    for (const button of document.querySelectorAll('[data-action="open-listeners"]')) {
+        button.setAttribute('aria-expanded', String(!dom['listeners-panel'].hidden));
+        button.setAttribute('aria-label', dom['listeners-panel'].hidden ? 'See who is listening' : 'Close listener list');
+    }
     document.getElementById('workspace-back').hidden = platform.supportsNativeBack || !['settings', 'mix', 'history', 'playlist', 'music-collection', 'artists', 'artist'].includes(state.view);
     for (const button of document.querySelectorAll('.browser-back:not(.lyrics-back), .panel-back')) button.hidden = platform.supportsNativeBack;
     if (!platform.supportsNativeBack) return;
@@ -325,7 +333,10 @@ function renderPlayerView() {
 }
 
 function openListeners() {
-    if (!dom['listeners-panel'].hidden) return;
+    if (!dom['listeners-panel'].hidden) {
+        closeListeners();
+        return;
+    }
     closeChat(false);
     closeVoice(false);
     listenersFocus = document.activeElement;
@@ -344,6 +355,10 @@ function closeListeners() {
 }
 
 function openChat() {
+    if (state.chat.open) {
+        closeChat();
+        return;
+    }
     closeListeners();
     closeVoice(false);
     if (state.expandedPlayer && matchMedia('(max-width: 699px)').matches) changePlayerSize(false, false);
@@ -370,6 +385,10 @@ function closeChat(restoreFocus = true) {
 }
 
 function openVoice() {
+    if (state.voice.open) {
+        closeVoice();
+        return;
+    }
     closeListeners();
     closeChat(false);
     voiceFocus = document.activeElement;
@@ -1838,7 +1857,7 @@ const actions = {
     },
     'expand-player': expandPlayer,
     'collapse-player': collapsePlayer,
-    'open-lyrics': () => lyrics.open(),
+    'open-lyrics': button => lyrics.isOpen() ? lyrics.close(button) : lyrics.open(),
     'open-listeners': openListeners,
     'close-listeners': closeListeners,
     'clear-search': () => {
