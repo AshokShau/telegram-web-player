@@ -7,7 +7,7 @@
     <title>SyncTune · Music for Telegram</title>
     <link rel="stylesheet" href="/static/style.css?v=187">
     <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-    <script type="module" src="/static/app.js?v=178"></script>
+    <script type="module" src="/static/app.js?v=179"></script>
 </head>
 <body class="session-blocked" data-view="home" data-playback="idle">
 <a class="skip-link" href="#workspace">Skip to workspace</a>
@@ -29,7 +29,7 @@
                                                                                                  role="status">Connecting</span><span
                     class="presence-divider">/</span>
             <button id="listener-count" class="listener-count" data-action="open-listeners"
-                    aria-label="See who is listening" aria-controls="listeners-panel">0 listening
+                    aria-label="See who is listening" aria-controls="listeners-panel" aria-haspopup="dialog" aria-expanded="false">0 listening
             </button>
         </div>
         <div class="topbar-actions">
@@ -97,7 +97,8 @@
                 <div><h1 id="home-title">Home</h1></div>
             </div>
             <div class="home-room-heading"><span>Your room</span><button id="home-listeners" class="home-room-presence"
-                data-action="open-listeners" aria-label="See who is listening">Room ready</button></div>
+                data-action="open-listeners" aria-label="See who is listening" aria-controls="listeners-panel"
+                aria-haspopup="dialog" aria-expanded="false">Room ready</button></div>
             <article class="now-feature is-empty"><span class="idle-symbol" aria-hidden="true"><svg class="icon"><use
                                 href="/static/assets/icons.svg?v=90#music"/></svg></span>
                 <button class="feature-artwork" data-action="expand-player" aria-label="Open now playing"><img
@@ -929,7 +930,7 @@
         </div>
         <nav class="player-shortcuts" aria-label="Player shortcuts">
             <button id="player-lyrics-shortcut" class="icon-button" type="button" data-action="open-lyrics"
-                    aria-label="Open lyrics" title="Open lyrics">
+                    aria-label="Open lyrics" title="Open lyrics" aria-controls="lyrics-panel" aria-pressed="false">
                 <svg class="icon" aria-hidden="true">
                     <use href="/static/assets/icons.svg?v=93#lyrics-bubble"/>
                 </svg>

@@ -63,7 +63,7 @@ export function createLyrics({
         status.hidden = result.status === 'synced';
         for (const trigger of triggers) {
             trigger.disabled = !state.room?.track || ['empty', 'unsupported'].includes(result.status);
-            trigger.title = trigger.disabled ? 'No lyrics available' : visible() ? 'Showing lyrics' : 'Open lyrics';
+            trigger.title = trigger.disabled ? 'No lyrics available' : visible() ? 'Close lyrics' : 'Open lyrics';
             trigger.setAttribute('aria-label', trigger.title);
             trigger.setAttribute('aria-pressed', String(visible()));
         }
@@ -183,13 +183,13 @@ export function createLyrics({
         seek(time);
     });
 
-    function setOpen(next) {
+    function setOpen(next, restoreFocus) {
         if (next && ['empty', 'unsupported'].includes(result.status)) return;
         if (next && result.status === 'error') result = {status: 'idle', lines: []};
         open = next;
         render();
         sync();
-        if (open) panel.focus({preventScroll: true}); else player.querySelector('.player-artwork').focus({preventScroll: true});
+        if (open) panel.focus({preventScroll: true}); else (restoreFocus || player.querySelector('.player-artwork')).focus({preventScroll: true});
     }
 
     const resize = new ResizeObserver(() => {
@@ -214,8 +214,8 @@ export function createLyrics({
     return {
         open() {
             if (expanded() && state.room?.track && !['empty', 'unsupported'].includes(result.status)) setOpen(true);
-        }, close() {
-            if (open) setOpen(false);
+        }, close(restoreFocus) {
+            if (open) setOpen(false, restoreFocus);
         }, isOpen() {
             return visible();
         }, viewChanged() {
