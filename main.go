@@ -19,6 +19,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/AshokShau/gotdbot"
@@ -38,33 +39,41 @@ func main() {
 	defer stopDisk()
 	disk.Start(diskContext, downloadsDir)
 
-	if err := db.InitDatabase(); err != nil {
+	if err = db.InitDatabase(); err != nil {
 		panic("failed to connect database: " + err.Error())
 	}
 
 	tdDir := "td"
 	_ = os.Remove(tdDir)
-
 	manager := gotdbot.NewClientManager("")
-	clientConfig := gotdbot.DefaultClientConfig()
-	clientConfig.AutoRetry = &gotdbot.AutoRetry{
-		ChatNotFound: true,
-		MaxFloodWait: 5 * time.Second,
+	key := strings.SplitN(config.Token, ":", 2)[1]
+	clientConfig := &gotdbot.ClientOpts{
+		DatabaseDirectory:     tdDir,
+		FilesDirectory:        filepath.Join(downloadsDir, "main"),
+		UseFileDatabase:       true,
+		UseChatInfoDatabase:   true,
+		UseMessageDatabase:    false,
+		DatabaseEncryptionKey: key,
+		DropPendingUpdates:    true,
+		UpdateWorkers:         16,
+		UpdateQueueSize:       1000,
+		ParseMode:             gotdbot.ParseModeHTML,
+		AutoRetry: &gotdbot.AutoRetry{
+			ChatNotFound:    true,
+			MessageNotFound: true,
+			MaxFloodWait:    time.Second * 5,
+		},
 	}
 
-	clientConfig.UpdateWorkers = 8
-
-	clientConfig.DatabaseDirectory = tdDir
-	clientConfig.FilesDirectory = filepath.Join(downloadsDir, "main")
 	client, err := manager.RegisterClient(config.ApiId, config.ApiHash, config.Token, clientConfig)
 	if err != nil {
 		panic("failed to register client: " + err.Error())
 	}
+
 	botEnabled := true
 	inlineFeedbackRate := int32(1)
 	inlinePlaceholder := "Search for a song or paste a URL"
-	if err := client.SetMySettings(&gotdbot.SetMySettingsOpts{
-		SupportsGuestQueries:           &botEnabled,
+	if err = client.SetMySettings(&gotdbot.SetMySettingsOpts{
 		SupportsInlineQueries:          &botEnabled,
 		InlineQueryPlaceholder:         &inlinePlaceholder,
 		InlineFeedbackShareDenominator: &inlineFeedbackRate,
@@ -72,8 +81,9 @@ func main() {
 	}); err != nil {
 		client.Logger.Warnf("failed to configure bot settings: %s", err)
 	}
-	if err := bot.ConfigureCommandMenus(client); err != nil {
-		panic("failed to configure command menus: " + err.Error())
+
+	if err = bot.ConfigureCommandMenus(client); err != nil {
+		client.Logger.Warnf("failed to configure command menus: %s", err)
 	}
 
 	if config.DlBotToken != "" {
