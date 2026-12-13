@@ -46,9 +46,6 @@ func pingHandler(c *td.Client, m *td.Message) error {
 
 // startHandler handles the /start command.
 func startHandler(c *td.Client, m *td.Message) error {
-	chatID := m.ChatId
-	go storeChatToDB(chatID)
-
 	if m.IsPrivate() {
 		if err := sendMenuWidget(c, m, "home"); err == nil {
 			return nil

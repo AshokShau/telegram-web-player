@@ -12,7 +12,7 @@ import (
 	"ashokshau/tg-web/internal/utils"
 	"context"
 	"errors"
-	"log/slog"
+	"fmt"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -39,9 +39,6 @@ func (db *Database) getChat(chatID int64) (*Chats, error) {
 	if cached, ok := db.chatCache.Get(key); ok {
 		return cached, nil
 	}
-	if db.chatDB == nil {
-		return nil, nil
-	}
 
 	var chat Chats
 	var err error
@@ -49,7 +46,7 @@ func (db *Database) getChat(chatID int64) (*Chats, error) {
 	ctx, cancel := db.ctx()
 	defer cancel()
 
-	for range 3 {
+	for attempt := range 3 {
 		err = db.chatDB.FindOne(ctx, bson.M{"_id": chatID}).Decode(&chat)
 		if err == nil {
 			break
@@ -57,16 +54,19 @@ func (db *Database) getChat(chatID int64) (*Chats, error) {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return nil, nil
 		}
-
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+		if attempt == 2 {
+			break
 		}
-		time.Sleep(100 * time.Millisecond)
+
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 
 	if err != nil {
-		slog.Info("[DB] An error occurred while getting the chat", "error", err)
-		return nil, err
+		return nil, fmt.Errorf("get chat %d after retries: %w", chatID, err)
 	}
 
 	db.chatCache.Set(key, &chat)
@@ -84,10 +84,34 @@ func (db *Database) AddChat(chatID int64) error {
 	defer cancel()
 
 	_, err := db.chatDB.UpdateOne(ctx, bson.M{"_id": chatID}, bson.M{"$setOnInsert": bson.M{}}, options.UpdateOne().SetUpsert(true))
-	if err == nil {
-		slog.Info("[DB] A new chat has been added", "id", chatID)
-	}
 	return err
+}
+
+// RemoveChat removes a chat from the broadcast list and invalidates its cache entry.
+func (db *Database) RemoveChat(chatID int64) error {
+	ctx, cancel := db.ctx()
+	defer cancel()
+	if _, err := db.chatDB.DeleteOne(ctx, bson.M{"_id": chatID}); err != nil {
+		return err
+	}
+	db.chatCache.Delete(toKey(chatID))
+	return nil
+}
+
+// RemoveChats removes failed broadcast groups in one database request.
+func (db *Database) RemoveChats(ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	ctx, cancel := db.ctx()
+	defer cancel()
+	if _, err := db.chatDB.DeleteMany(ctx, bson.M{"_id": bson.M{"$in": ids}}); err != nil {
+		return err
+	}
+	for _, id := range ids {
+		db.chatCache.Delete(toKey(id))
+	}
+	return nil
 }
 
 func (db *Database) GetChatEnabled(chatID int64) bool {
