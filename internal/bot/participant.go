@@ -13,245 +13,146 @@ import (
 	"ashokshau/tg-web/internal/db"
 	"ashokshau/tg-web/internal/webapp"
 	"fmt"
-	"log/slog"
-	"strconv"
-	"strings"
+	"html"
 
 	"github.com/AshokShau/gotdbot"
 )
 
-// handleParticipant processes every chat-member status change for the bot.
+// handleParticipant tracks the bot's membership in private chats and groups.
 func handleParticipant(client *gotdbot.Client, update *gotdbot.UpdateChatMember) error {
+	if update == nil || update.OldChatMember == nil || update.NewChatMember == nil || update.NewChatMember.MemberId == nil {
+		return gotdbot.EndGroups
+	}
+
 	chatID := update.ChatId
+	memberID := SenderID(update.NewChatMember.MemberId)
+	oldStatus := update.OldChatMember.Status
+	newStatus := update.NewChatMember.Status
+	if memberID == 0 || newStatus == nil {
+		return gotdbot.EndGroups
+	}
 
+	wasActive := isActiveBotStatus(oldStatus)
+	isActive := isActiveBotStatus(newStatus)
+	botID := client.Me().Id
+
+	// Private member updates report when a user blocks or unblocks the bot.
 	if chatID > 0 {
+		if memberID != botID {
+			return gotdbot.EndGroups
+		}
+		switch {
+		case !isActive:
+			if err := db.Instance.RemoveUser(chatID); err != nil {
+				client.Logger.Error("Failed to remove blocked user", "user_id", chatID, "error", err)
+			}
+			if wasActive {
+				sendLog(client, fmt.Sprintf("#USER_BLOCKED\n<b>User:</b> %s", actorMention(chatID)))
+			}
+		case !wasActive:
+			if err := db.Instance.AddUser(chatID); err != nil {
+				client.Logger.Error("Failed to save unblocked user", "user_id", chatID, "error", err)
+			}
+			sendLog(client, fmt.Sprintf("#USER_RETURNED\n<b>User:</b> %s", actorMention(chatID)))
+		}
+		return gotdbot.EndGroups
+	}
+	if chatID == 0 {
 		return gotdbot.EndGroups
 	}
 
-	userID := SenderID(update.NewChatMember.MemberId)
-
-	if userID != client.Me().Id {
+	cache.UpdateAdminCache(chatID, update.NewChatMember)
+	if memberID != botID {
 		return gotdbot.EndGroups
 	}
-	if err := syncGroupAdminCommands(client, chatID, update.NewChatMember.Status); err != nil {
+	if err := syncGroupAdminCommands(client, chatID, newStatus); err != nil {
 		client.Logger.Warn("Failed to update group administrator commands", "chat_id", chatID, "error", err)
 	}
 
-	chat, err := getSupergroup(client, chatID)
-	if err != nil || chat == nil {
+	// Removal must be handled before GetChat, which can fail after access is lost.
+	if !isActive {
+		cache.ClearAdminCache(chatID)
+		if wasActive {
+			webapp.StopPlayback(client, chatID)
+		}
+		if err := db.Instance.RemoveChat(chatID); err != nil {
+			client.Logger.Error("Failed to remove departed bot chat", "chat_id", chatID, "error", err)
+		}
+		if wasActive {
+			sendLog(client, fmt.Sprintf("#CHAT_REMOVED\n<b>Chat ID:</b> <code>%d</code>\n<b>Removed by:</b> %s", chatID, actorMention(update.ActorUserId)))
+		}
 		return gotdbot.EndGroups
 	}
 
-	go storeChatToDB(chatID)
-
-	oldStatus := update.OldChatMember.Status
-	newStatus := update.NewChatMember.Status
-
-	if isAdmin(oldStatus) || isAdmin(newStatus) {
-		cache.UpdateAdminCache(chatID, update.NewChatMember)
+	hasDeleteRights := false
+	if admin, ok := newStatus.(*gotdbot.ChatMemberStatusAdministrator); ok && admin.Rights != nil {
+		hasDeleteRights = admin.Rights.CanDeleteMessages
+	}
+	if !hasDeleteRights && db.Instance.GetCmdDelete(chatID) {
+		if err := db.Instance.SetCmdDelete(chatID, false); err != nil {
+			client.Logger.Warn("Failed to disable cmd_delete after bot permission change", "chat_id", chatID, "error", err)
+		}
 	}
 
-	if userID == client.Me().Id {
-		hasDeleteRights := false
-		if s, ok := newStatus.(*gotdbot.ChatMemberStatusAdministrator); ok {
-			if s.Rights != nil && s.Rights.CanDeleteMessages {
-				hasDeleteRights = true
+	chat, err := client.GetChat(chatID)
+	if err != nil || chat == nil {
+		client.Logger.Warn("Failed to check member update chat type", "chat_id", chatID, "error", err)
+		return gotdbot.EndGroups
+	}
+	if kind, ok := chat.Type.(*gotdbot.ChatTypeSupergroup); ok {
+		if kind.IsChannel {
+			if err = db.Instance.RemoveChat(chatID); err != nil {
+				client.Logger.Warn("Failed to remove channel from chat DB", "chat_id", chatID, "error", err)
 			}
+			return gotdbot.EndGroups
 		}
-
-		if !hasDeleteRights && db.Instance.GetCmdDelete(chatID) {
-			_ = db.Instance.SetCmdDelete(chatID, false)
-			client.Logger.Info("Bot lost delete message rights; disabled cmd_delete", "chat_id", chatID)
+		group, err := client.GetSupergroup(kind.SupergroupId)
+		if err != nil || group == nil {
+			client.Logger.Warn("Failed to fetch supergroup", "chat_id", chatID, "error", err)
+			return gotdbot.EndGroups
 		}
-	}
-
-	client.Logger.Debug("Member status changed",
-		"user_id", userID,
-		"old_status", oldStatus,
-		"new_status", newStatus,
-		"chat_id", chatID,
-	)
-
-	return dispatchStatusChange(client, chatID, userID, oldStatus, newStatus, chat)
-}
-
-// dispatchStatusChange routes a member-status transition to the right handler.
-func dispatchStatusChange(
-	client *gotdbot.Client,
-	chatID, userID int64,
-	oldStatus, newStatus gotdbot.ChatMemberStatus,
-	chat *gotdbot.Supergroup,
-) error {
-	wasLeft := isStatus[*gotdbot.ChatMemberStatusLeft](oldStatus)
-	nowLeft := isStatus[*gotdbot.ChatMemberStatusLeft](newStatus)
-	wasMember := isStatus[*gotdbot.ChatMemberStatusMember](oldStatus)
-	nowMember := isStatus[*gotdbot.ChatMemberStatusMember](newStatus)
-	wasAdmin := isStatus[*gotdbot.ChatMemberStatusAdministrator](oldStatus)
-	nowAdmin := isStatus[*gotdbot.ChatMemberStatusAdministrator](newStatus)
-	nowBanned := isStatus[*gotdbot.ChatMemberStatusBanned](newStatus)
-	wasBanned := isStatus[*gotdbot.ChatMemberStatusBanned](oldStatus)
-	wasRestricted := isStatus[*gotdbot.ChatMemberStatusRestricted](oldStatus)
-	nowRestricted := isStatus[*gotdbot.ChatMemberStatusRestricted](newStatus)
-
-	switch {
-	case wasLeft && (nowMember || nowAdmin || nowRestricted):
-		return onJoin(client, chatID, userID, chat)
-
-	case (wasMember || wasAdmin || wasRestricted) && nowLeft:
-		return onLeave(client, chatID, userID)
-
-	case nowBanned:
-		return onBan(client, chatID, userID)
-
-	case wasBanned && nowLeft:
-		slog.Info("User unbanned from chat", "user_id", userID, "chat_id", chatID)
-		return nil
-
-	case nowRestricted || wasRestricted:
-		return onRestriction(client, chatID, userID, oldStatus, newStatus)
-
-	default:
-		return onPromotionOrDemotion(client, chatID, userID, wasAdmin, nowAdmin, chat)
-	}
-}
-
-// onRestriction handles transitions involving chatMemberStatusRestricted.
-func onRestriction(
-	client *gotdbot.Client,
-	chatID, userID int64,
-	oldStatus, newStatus gotdbot.ChatMemberStatus,
-) error {
-	_, wasRestricted := oldStatus.(*gotdbot.ChatMemberStatusRestricted)
-	newRestricted, nowRestricted := newStatus.(*gotdbot.ChatMemberStatusRestricted)
-
-	switch {
-	case wasRestricted && !nowRestricted:
-		client.Logger.Info("User restriction lifted", "user_id", userID, "chat_id", chatID)
-
-	case !wasRestricted && nowRestricted:
-		client.Logger.Info("User restricted in chat", "user_id", userID, "chat_id", chatID)
-
-	default:
-		client.Logger.Info("User permissions updated while restricted",
-			"user_id", userID,
-			"chat_id", chatID,
-			"can_send_basic_messages", newRestricted.Permissions.CanSendBasicMessages,
-		)
-	}
-
-	return nil
-}
-
-func onJoin(
-	client *gotdbot.Client,
-	chatID, userID int64,
-	chat *gotdbot.Supergroup,
-) error {
-	client.Logger.Info("User joined chat", "user_id", userID, "chat_id", chatID)
-	if userID == client.Me().Id {
-		client.Logger.Info("Bot joined chat", "chat_id", chatID)
-		sendJoinLog(client, chatID, chat)
-	}
-
-	return nil
-}
-
-func onLeave(client *gotdbot.Client, chatID, userID int64) error {
-	client.Logger.Info("User left chat", "user_id", userID, "chat_id", chatID)
-
-	if userID == client.Me().Id {
-		webapp.StopPlayback(client, chatID)
-	}
-
-	return nil
-}
-
-func onBan(client *gotdbot.Client, chatID, userID int64) error {
-	client.Logger.Debug("User banned from chat", "user_id", userID, "chat_id", chatID)
-
-	if userID == client.Me().Id {
-		webapp.StopPlayback(client, chatID)
-	}
-
-	return nil
-}
-
-func onPromotionOrDemotion(
-	client *gotdbot.Client,
-	chatID, userID int64,
-	wasAdmin, nowAdmin bool,
-	chat *gotdbot.Supergroup,
-) error {
-	switch {
-	case !wasAdmin && nowAdmin:
-		client.Logger.Info("User promoted in chat", "user_id", userID, "chat_id", chatID)
-
-	case wasAdmin && !nowAdmin:
-		client.Logger.Info("User demoted in chat", "user_id", userID, "chat_id", chatID)
-
-	default:
-		client.Logger.Info("onPromotionOrDemotion", "user_id", userID, "chat_id", chatID)
-	}
-
-	return nil
-}
-
-// getSupergroup fetches the Supergroup for a chat ID.
-// Returns nil (and leaves the chat) when the chat should be abandoned.
-func getSupergroup(client *gotdbot.Client, chatID int64) (*gotdbot.Supergroup, error) {
-	rawID := stripChannelPrefix(chatID)
-	chat, err := client.GetSupergroup(rawID)
-	if err != nil {
-		if strings.Contains(err.Error(), "Invalid supergroup identifier") {
+		if group.IsDirectMessagesGroup {
 			_ = client.LeaveChat(chatID)
-			return nil, nil
+			return gotdbot.EndGroups
 		}
-
-		client.Logger.Error("Failed to fetch supergroup", "chat_id", chatID, "error", err)
-		return nil, err
 	}
 
-	if chat.IsDirectMessagesGroup {
-		_ = client.LeaveChat(chatID)
-		return nil, nil
+	if err = db.Instance.AddChat(chatID); err != nil {
+		client.Logger.Error("Failed to save joined bot chat", "chat_id", chatID, "error", err)
 	}
 
-	return chat, nil
+	if !wasActive {
+		sendLog(client, fmt.Sprintf("#NEW_CHAT\n<b>Chat:</b> %s (<code>%d</code>)\n<b>Added by:</b> %s", html.EscapeString(chat.Title), chatID, actorMention(update.ActorUserId)))
+	}
+	return gotdbot.EndGroups
 }
 
-// stripChannelPrefix converts a full channel ID (e.g. -1001234567890) to its
-// bare supergroup ID (1234567890) as expected by GetSupergroup.
-func stripChannelPrefix(chatID int64) int64 {
-	s := strings.TrimPrefix(strconv.FormatInt(chatID, 10), "-100")
-	id, _ := strconv.ParseInt(s, 10, 64)
-	return id
-}
-
-func sendJoinLog(client *gotdbot.Client, chatID int64, _ *gotdbot.Supergroup) {
-	text := fmt.Sprintf("<b>🤖 Bot Joined a New Chat</b>\n📌 <b>Chat ID:</b> <code>%d</code>", chatID)
-	if _, err := client.SendMessage(config.LoggerId, text, &gotdbot.SendMessageOpts{
-		ParseMode: "HTML",
-	}); err != nil {
-		client.Logger.Warn("Failed to send join log", "error", err)
+func sendLog(client *gotdbot.Client, text string) {
+	if config.LoggerId == 0 {
+		return
+	}
+	if _, err := client.SendMessage(config.LoggerId, text, &gotdbot.SendMessageOpts{ParseMode: gotdbot.ParseModeHTML}); err != nil {
+		client.Logger.Warn("Failed to send membership log", "error", err)
 	}
 }
 
-// storeChatToDB persists the chat ID in the database
-func storeChatToDB(chatID int64) {
-	slog.Debug("Storing chat reference", "chat_id", chatID)
-	switch {
-	case chatID > 0:
-		if err := db.Instance.AddUser(chatID); err != nil {
-			slog.Error("Failed to store user reference", "chat_id", chatID, "error", err)
-		}
+func actorMention(userID int64) string {
+	if userID <= 0 {
+		return "unknown user"
+	}
+	return fmt.Sprintf("<a href=\"tg://user?id=%d\">user %d</a>", userID, userID)
+}
 
-	case chatID < 0:
-		if err := db.Instance.AddChat(chatID); err != nil {
-			slog.Error("Failed to add chat to database", "chat_id", chatID, "error", err)
-		}
-
+func isActiveBotStatus(status gotdbot.ChatMemberStatus) bool {
+	switch member := status.(type) {
+	case *gotdbot.ChatMemberStatusCreator:
+		return member.IsMember
+	case *gotdbot.ChatMemberStatusAdministrator, *gotdbot.ChatMemberStatusMember:
+		return true
+	case *gotdbot.ChatMemberStatusRestricted:
+		return member.IsMember
 	default:
-		slog.Warn("Invalid chat ID", "chat_id", chatID)
+		return false
 	}
 }
 
@@ -263,9 +164,4 @@ func isAdmin(status gotdbot.ChatMemberStatus) bool {
 	default:
 		return false
 	}
-}
-
-func isStatus[T gotdbot.ChatMemberStatus](status gotdbot.ChatMemberStatus) bool {
-	_, ok := status.(T)
-	return ok
 }
