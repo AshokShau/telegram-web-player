@@ -2351,6 +2351,13 @@ on('dispose', () => {
 });
 
 initializePlatform();
+// Start the room handshake while the first view is being rendered.
+if (!hasSession) {
+    session.show('telegram_required');
+    text('connection-label', 'Telegram required');
+} else if (state.roomId === '0' || !/^-?\d+$/.test(state.roomId)) {
+    session.show('invalid_room_identity');
+} else connect();
 arrangeQueue();
 renderPlayerView();
 renderProfile();
@@ -2369,12 +2376,6 @@ const initialHistory = state.history;
 const initialNoiseSuppression = state.voice.noiseSuppression;
 const initialTheme = preferences.get('theme');
 const initialVolume = playback.getVolume();
-if (!hasSession) {
-    session.show('telegram_required');
-    text('connection-label', 'Telegram required');
-} else if (state.roomId === '0' || !/^-?\d+$/.test(state.roomId)) {
-    session.show('invalid_room_identity');
-} else connect();
 preferencesReady.then(() => {
     if (preferences.get('theme') !== initialTheme) appearance.refresh();
     if (state.history === initialHistory) {

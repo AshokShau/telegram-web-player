@@ -7,6 +7,7 @@ import {
     telegramDeviceStorage
 } from './preferences.js';
 
+await window.telegramSDKReady;
 export const telegram = window.Telegram?.WebApp ?? null;
 const launch = readLaunch(telegram);
 let browserHandoffComplete = false;

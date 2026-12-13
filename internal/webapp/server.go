@@ -14,7 +14,10 @@ import (
 	"ashokshau/tg-web/internal/disk"
 	"ashokshau/tg-web/internal/downloader"
 	"ashokshau/tg-web/internal/utils"
+	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"html/template"
 	"io/fs"
@@ -34,6 +37,29 @@ import (
 var staticFS embed.FS
 
 var publicPages = template.Must(template.ParseFS(staticFS, "static/home.html", "static/privacy.html"))
+
+var staticJSVersion = func() string {
+	hash := sha256.New()
+	err := fs.WalkDir(staticFS, "static", func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() || !strings.HasSuffix(path, ".js") {
+			return nil
+		}
+		content, err := staticFS.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		_, _ = hash.Write([]byte(path))
+		_, _ = hash.Write(content)
+		return nil
+	})
+	if err != nil {
+		panic(err)
+	}
+	return hex.EncodeToString(hash.Sum(nil)[:8])
+}()
 
 func servePublicPage(w http.ResponseWriter, r *http.Request, path, name string) {
 	if r.URL.Path != path {
@@ -63,6 +89,7 @@ func ServeWebAppHTML(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	content = bytes.Replace(content, []byte(`src="/static/app.js"`), []byte(`src="/static/v`+staticJSVersion+`/app.js"`), 1)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Permissions-Policy", "microphone=*")
@@ -185,16 +212,7 @@ func RegisterRoutes(bot *td.Client, cancelCleanup func(int64)) {
 	http.HandleFunc("/thumbnail/telegram/", func(w http.ResponseWriter, r *http.Request) {
 		telegramThumbnailHandler(bot, w, r)
 	})
-	staticSub, err := fs.Sub(staticFS, "static")
-	if err == nil {
-		files := http.StripPrefix("/static/", http.FileServer(http.FS(staticSub)))
-		http.Handle("/static/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasSuffix(r.URL.Path, ".js") {
-				w.Header().Set("Cache-Control", "no-store")
-			}
-			files.ServeHTTP(w, r)
-		}))
-	}
+	http.Handle("/static/", staticHandler())
 
 	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
 		websocket.Handler(func(ws *websocket.Conn) {
@@ -214,6 +232,33 @@ func RegisterRoutes(bot *td.Client, cancelCleanup func(int64)) {
 
 	log.Info("[WebApp] Web App routes registered successfully")
 	go http.ListenAndServe("0.0.0.0:"+config.Port, nil)
+}
+
+func staticHandler() http.Handler {
+	staticSub, err := fs.Sub(staticFS, "static")
+	if err != nil {
+		panic(err)
+	}
+	files := http.StripPrefix("/static/", http.FileServer(http.FS(staticSub)))
+	versionedPrefix := "/static/v" + staticJSVersion + "/"
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, versionedPrefix) {
+			path := strings.TrimPrefix(r.URL.Path, versionedPrefix)
+			if !strings.HasSuffix(path, ".js") {
+				http.NotFound(w, r)
+				return
+			}
+			request := r.Clone(r.Context())
+			request.URL.Path = "/static/" + path
+			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			files.ServeHTTP(w, request)
+			return
+		}
+		if strings.HasSuffix(r.URL.Path, ".js") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		files.ServeHTTP(w, r)
+	})
 }
 
 func searchHandler(w http.ResponseWriter, r *http.Request) {

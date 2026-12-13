@@ -5,9 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#20242c">
     <title>SyncTune · Music for Telegram</title>
-    <link rel="stylesheet" href="/static/style.css?v=187">
-    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
-    <script type="module" src="/static/app.js?v=179"></script>
+    <link rel="stylesheet" href="/static/tokens.css?v=92">
+    <link rel="stylesheet" href="/static/style.css?v=188">
+    <script>
+        window.telegramSDKReady = Promise.resolve();
+        if (!new URLSearchParams(location.hash.slice(1)).has('browser_session')) {
+            window.telegramSDKReady = new Promise(resolve => {
+                const script = document.createElement('script');
+                script.src = 'https://telegram.org/js/telegram-web-app.js';
+                script.onload = resolve;
+                script.onerror = resolve;
+                document.head.append(script);
+            });
+        }
+    </script>
+    <script type="module" src="/static/app.js"></script>
 </head>
 <body class="session-blocked" data-view="home" data-playback="idle">
 <a class="skip-link" href="#workspace">Skip to workspace</a>
