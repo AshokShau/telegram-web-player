@@ -4,6 +4,7 @@ import (
 	"ashokshau/tg-web/internal/cache"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -11,8 +12,80 @@ import (
 	"time"
 
 	td "github.com/AshokShau/gotdbot"
+	tgwebapp "github.com/AshokShau/gotdbot/webapp"
 	"golang.org/x/net/websocket"
 )
+
+func TestExpiredSessionCannotUseRoomOrStream(t *testing.T) {
+	hub := &Hub{clients: make(map[int64][]*Client)}
+	client := voiceTestClient(-99090, 42, false)
+	data := &tgwebapp.WebAppInitData{AuthDate: time.Now().Unix()}
+	client.SetUser(42, data, false)
+	if _, accepted := hub.claimSession(client, false); !accepted {
+		t.Fatal("fresh session was rejected")
+	}
+	finish, status := hub.beginStream(client.RoomID, client.streamToken)
+	if status != 0 {
+		t.Fatalf("fresh stream status = %d", status)
+	}
+	finish()
+	client.SetUser(42, &tgwebapp.WebAppInitData{AuthDate: time.Now().Add(-3*time.Hour - time.Second).Unix()}, false)
+	if _, status := hub.beginStream(client.RoomID, client.streamToken); status != http.StatusUnauthorized {
+		t.Fatalf("expired stream status = %d", status)
+	}
+	handleClientMessage(nil, client, ClientMessage{Type: "ping"})
+	if len(client.outbox) != 0 {
+		t.Fatal("expired session received a heartbeat response")
+	}
+}
+
+func TestSessionExpiryNoticeArrivesBeforeSocketClose(t *testing.T) {
+	hub := &Hub{clients: make(map[int64][]*Client)}
+	ready := make(chan string, 1)
+	finished := make(chan struct{})
+	server := httptest.NewServer(websocket.Handler(func(ws *websocket.Conn) {
+		defer close(finished)
+		defer ws.Close()
+		client := &Client{Conn: ws, RoomID: -99091, UserID: 42}
+		client.startWriter()
+		defer close(client.shutdown)
+		client.SetUser(42, &tgwebapp.WebAppInitData{AuthDate: time.Now().Add(-3*time.Hour + 2*time.Second).Unix()}, false)
+		if _, accepted := hub.claimSession(client, false); !accepted {
+			t.Error("session was rejected before expiry")
+		}
+		ready <- client.streamToken
+		var message string
+		_ = websocket.Message.Receive(ws, &message)
+		hub.Unregister(nil, client)
+	}))
+	defer server.Close()
+	conn, err := websocket.Dial("ws"+strings.TrimPrefix(server.URL, "http"), "", server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	token := <-ready
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	var raw string
+	if err := websocket.Message.Receive(conn, &raw); err != nil {
+		t.Fatalf("socket closed before expiry notice: %v", err)
+	}
+	var event struct{ Event, Command, Code string }
+	if err := json.Unmarshal([]byte(raw), &event); err != nil || event.Event != "error" || event.Command != "join" || event.Code != "session_expired" {
+		t.Fatalf("incorrect expiry notice: %q", raw)
+	}
+	if err := websocket.Message.Receive(conn, &raw); err == nil {
+		t.Fatal("socket stayed open after expiry notice")
+	}
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("expired connection was not cleaned up")
+	}
+	if _, status := hub.beginStream(-99091, token); status != http.StatusUnauthorized || len(hub.GetListeners(-99091)) != 0 {
+		t.Fatal("expired listener or stream token remained registered")
+	}
+}
 
 func TestSessionClaimsRequireExplicitSwitch(t *testing.T) {
 	hub := &Hub{clients: make(map[int64][]*Client)}

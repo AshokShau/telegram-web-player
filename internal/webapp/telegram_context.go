@@ -33,6 +33,10 @@ func initializeTelegramSession(client *Client, msg ClientMessage, access telegra
 	data, authErr := validateTelegramInitData(msg.InitData, config.Token)
 	if authErr != nil {
 		log.Warn("[WebApp] Telegram authentication rejected", "room_id", client.RoomID, "reason", authErr.Error())
+		if authErr.Error() == "expired_auth_date" {
+			sendErrorCode(client, "Your session expired. Reopen the player from Telegram to continue.", "session_expired")
+			return false
+		}
 		sendErrorCode(client, "Valid Telegram authentication required. Reopen the player from Telegram.", "telegram_authentication_required")
 		return false
 	}

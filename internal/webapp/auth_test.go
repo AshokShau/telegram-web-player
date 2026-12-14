@@ -57,10 +57,10 @@ func TestTelegramInitDataValidation(t *testing.T) {
 		{name: "signed launch with signature and Unicode"},
 		{name: "within future tolerance", mutate: func(v url.Values) { v.Set("auth_date", strconv.FormatInt(time.Now().Add(4*time.Minute).Unix(), 10)) }},
 		{name: "inside lifetime", mutate: func(v url.Values) {
-			v.Set("auth_date", strconv.FormatInt(time.Now().Add(-24*time.Hour+time.Minute).Unix(), 10))
+			v.Set("auth_date", strconv.FormatInt(time.Now().Add(-3*time.Hour+time.Minute).Unix(), 10))
 		}},
 		{name: "expired", reason: "expired_auth_date", mutate: func(v url.Values) {
-			v.Set("auth_date", strconv.FormatInt(time.Now().Add(-24*time.Hour-time.Minute).Unix(), 10))
+			v.Set("auth_date", strconv.FormatInt(time.Now().Add(-3*time.Hour-time.Minute).Unix(), 10))
 		}},
 		{name: "future", reason: "future_auth_date", mutate: func(v url.Values) { v.Set("auth_date", strconv.FormatInt(time.Now().Add(6*time.Minute).Unix(), 10)) }},
 		{name: "missing date", reason: "invalid_auth_date", mutate: func(v url.Values) { v.Del("auth_date") }},

@@ -28,11 +28,11 @@ func (h *Hub) beginStream(roomID int64, token string) (func(), int) {
 	if client == nil || client.RoomID != roomID {
 		return nil, http.StatusUnauthorized
 	}
-	userID, _, _, _, _, _ := client.GetInfo()
-	if userID == 0 {
+	userID, _, _, _, _, data := client.GetInfo()
+	now := time.Now()
+	if userID == 0 || data == nil || !now.Before(data.AuthTime().Add(telegramSessionMaxAge)) {
 		return nil, http.StatusUnauthorized
 	}
-	now := time.Now()
 	if h.streamLimits == nil {
 		h.streamLimits = make(map[int64]*streamLimit)
 	}

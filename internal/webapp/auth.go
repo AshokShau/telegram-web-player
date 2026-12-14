@@ -24,6 +24,8 @@ import (
 
 var log = logger.New()
 
+const telegramSessionMaxAge = 3 * time.Hour
+
 func verifyTelegramInitData(initDataRaw string, botToken string) (*tgwebapp.WebAppInitData, bool) {
 	data, err := validateTelegramInitData(initDataRaw, botToken)
 	return data, err == nil
@@ -36,8 +38,8 @@ func validateTelegramInitData(initDataRaw string, botToken string) (*tgwebapp.We
 
 	const clockSkew = 5 * time.Minute
 	data, err := tgwebapp.ValidateTelegramInitData(initDataRaw, botToken, &tgwebapp.ValidationOptions{
-		// The library adds ClockSkew to MaxAge; keep a strict 24-hour age limit.
-		MaxAge: 24*time.Hour - clockSkew, ClockSkew: clockSkew,
+		// ClockSkew also extends MaxAge in the library; subtract it to keep the age limit strict.
+		MaxAge: telegramSessionMaxAge - clockSkew, ClockSkew: clockSkew,
 		Now: time.Now().Truncate(time.Second),
 	})
 	if err != nil {

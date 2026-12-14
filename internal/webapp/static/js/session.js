@@ -142,6 +142,12 @@ export function createSessionScreen({startListening}) {
             status: 'Session unavailable',
             steps: ['Go back to your Telegram chat.', 'Open a fresh player button from SyncTune.']
         },
+        session_expired: {
+            title: 'Your session\nhas expired.',
+            description: 'Listening sessions last 3 hours. Reopen the player from Telegram to continue.',
+            status: 'Session expired',
+            steps: ['Close this player and return to Telegram.', 'Open the player button in your group or bot chat.']
+        },
         private_room_owner_required: {
             title: 'This is someone\nelse’s room.',
             description: 'Personal rooms belong to the account that opened them. Open your own player from your chat with SyncTune.',

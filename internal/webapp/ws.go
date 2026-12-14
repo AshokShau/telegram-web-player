@@ -53,6 +53,7 @@ type Client struct {
 	sessionActive   bool
 	sessionEnded    bool
 	streamToken     string
+	sessionTimer    *time.Timer
 	cancelCleanup   func(int64)
 }
 
@@ -62,8 +63,11 @@ func (c *Client) startWriter() {
 	c.outbox = make(chan string, 128)
 	c.done = make(chan struct{})
 	c.shutdown = make(chan struct{})
+	c.sessionTimer = time.NewTimer(telegramSessionMaxAge)
+	c.sessionTimer.Stop()
 	go func() {
 		defer close(c.done)
+		defer c.sessionTimer.Stop()
 		for {
 			select {
 			case payload := <-c.outbox:
@@ -72,6 +76,17 @@ func (c *Client) startWriter() {
 					return
 				}
 			case <-c.shutdown:
+				return
+			case <-c.sessionTimer.C:
+				c.mu.Lock()
+				c.sessionEnded = true
+				c.mu.Unlock()
+				payload, _ := json.Marshal(map[string]any{
+					"event": "error", "command": "join", "code": "session_expired",
+					"data": "Your session expired. Reopen the player from Telegram to continue.",
+				})
+				_ = c.writeMessage(string(payload))
+				_ = c.Conn.Close()
 				return
 			}
 		}
@@ -163,6 +178,9 @@ func (c *Client) SetUser(userID int64, initData *tgwebapp.WebAppInitData, allows
 	c.InitData = initData
 	c.TelegramContext = telegramContext(initData)
 	c.AllowsWriteToPM = allowsWrite
+	if c.sessionTimer != nil {
+		c.sessionTimer.Reset(time.Until(initData.AuthTime().Add(telegramSessionMaxAge)))
+	}
 }
 
 func (c *Client) GetTelegramContext() TelegramWebAppContext {
@@ -561,7 +579,7 @@ func handleWebSocket(bot *td.Client, ws *websocket.Conn, cancelCleanup func(int6
 
 func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 	client.mu.Lock()
-	if client.sessionEnded {
+	if client.sessionEnded || (client.InitData != nil && !time.Now().Before(client.InitData.AuthTime().Add(telegramSessionMaxAge))) {
 		client.mu.Unlock()
 		return
 	}
