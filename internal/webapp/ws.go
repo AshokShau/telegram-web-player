@@ -186,6 +186,7 @@ type Hub struct {
 	revision       uint64
 	clients        map[int64][]*Client
 	streamSessions map[string]*Client
+	streamLimits   map[int64]*streamLimit
 }
 
 var HubInstance = &Hub{
@@ -312,16 +313,6 @@ func (h *Hub) Unregister(bot *td.Client, c *Client) bool {
 	VCManagerInstance.LeaveVC(bot, c)
 	Manager.CheckListenersCount(bot, c.RoomID)
 	return true
-}
-
-func (h *Hub) hasStreamSession(roomID int64, token string) bool {
-	if len(token) != 64 {
-		return false
-	}
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	client := h.streamSessions[token]
-	return client != nil && client.RoomID == roomID
 }
 
 func (h *Hub) GetListeners(roomID int64) []ListenerInfo {

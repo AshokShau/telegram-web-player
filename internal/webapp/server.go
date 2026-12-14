@@ -97,16 +97,30 @@ func ServeWebAppHTML(w http.ResponseWriter, r *http.Request) {
 }
 
 func streamHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	trackID := strings.TrimSpace(r.URL.Query().Get("track_id"))
 	chatID, err := strconv.ParseInt(r.URL.Query().Get("chat_id"), 10, 64)
 	if err != nil || chatID == 0 || trackID == "" || len(trackID) > 256 {
 		http.Error(w, "invalid track or chat ID", http.StatusBadRequest)
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
-	if !HubInstance.hasStreamSession(chatID, r.URL.Query().Get("session")) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	finish, status := HubInstance.beginStream(chatID, r.URL.Query().Get("session"))
+	if status != 0 {
+		if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+			w.Header().Set("Retry-After", "60")
+		}
+		http.Error(w, http.StatusText(status), status)
+		return
+	}
+	defer finish()
+	if value := r.Header.Get("Range"); value != "" && (len(value) > 64 || strings.Contains(value, ",")) {
+		http.Error(w, "only a single byte range is supported", http.StatusBadRequest)
 		return
 	}
 

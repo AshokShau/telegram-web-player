@@ -7,13 +7,31 @@ export default {
         const url = new URL(request.url);
         if (url.pathname !== '/stream') return new Response(null, {status: 404, headers: privateHeaders});
         if (request.method !== 'GET' && request.method !== 'HEAD') {
-            return new Response(null, {status: 405, headers: privateHeaders});
+            return new Response(null, {status: 405, headers: {...privateHeaders, Allow: 'GET, HEAD'}});
+        }
+        // Cloudflare adds CF-Worker to Worker fetch() subrequests.
+        if (url.protocol !== 'https:' || request.headers.has('CF-Worker')) {
+            return new Response(null, {status: 403, headers: privateHeaders});
+        }
+        if (!env.STREAM_IP_LIMITER || !env.STREAM_SESSION_LIMITER) {
+            return new Response(null, {status: 503, headers: privateHeaders});
+        }
+        const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
+        if (!(await env.STREAM_IP_LIMITER.limit({key: ip})).success) {
+            return new Response(null, {status: 429, headers: {...privateHeaders, 'Retry-After': '60'}});
         }
 
         const chatID = url.searchParams.get('chat_id') || '';
         const trackID = url.searchParams.get('track_id') || '';
         const session = url.searchParams.get('session') || '';
         if (!/^-?[1-9]\d{0,18}$/.test(chatID) || !trackID || trackID.length > 256 || !/^[0-9a-f]{64}$/.test(session)) {
+            return new Response(null, {status: 400, headers: privateHeaders});
+        }
+        if (!(await env.STREAM_SESSION_LIMITER.limit({key: session})).success) {
+            return new Response(null, {status: 429, headers: {...privateHeaders, 'Retry-After': '60'}});
+        }
+        const range = request.headers.get('Range');
+        if (range !== null && !/^bytes=(?:\d{1,19}-\d{0,19}|-\d{1,19})$/.test(range)) {
             return new Response(null, {status: 400, headers: privateHeaders});
         }
 
@@ -24,7 +42,19 @@ export default {
             return location ? new Response(null, {status: 302, headers: {...privateHeaders, Location: location}})
                 : new Response(null, {status: 502, headers: privateHeaders});
         }
-        if (probe.status !== 200) return new Response(null, {status: probe.status, headers: privateHeaders});
+        if (probe.status !== 200) {
+            const headers = new Headers(privateHeaders);
+            if (probe.headers.has('Retry-After')) headers.set('Retry-After', probe.headers.get('Retry-After'));
+            return new Response(null, {status: probe.status, headers});
+        }
+        // A metadata request must never fill the audio cache with a full origin GET.
+        if (request.method === 'HEAD') {
+            const headers = new Headers(probe.headers);
+            headers.delete('Set-Cookie');
+            headers.set('Cache-Control', 'private, max-age=3600');
+            headers.set('Referrer-Policy', 'no-referrer');
+            return new Response(null, {status: 200, headers});
+        }
 
         const version = probe.headers.get('X-Stream-Version');
         if (!/^[0-9a-f]{16}$/.test(version || '')) {
@@ -43,7 +73,7 @@ export default {
         viewerHeaders.set('Cache-Control', media.ok ? 'private, max-age=3600' : 'no-store');
         viewerHeaders.set('Referrer-Policy', 'no-referrer');
         if (media.headers.has('CF-Cache-Status')) viewerHeaders.set('X-Media-Cache', media.headers.get('CF-Cache-Status'));
-        return new Response(request.method === 'HEAD' ? null : media.body, {status: media.status, headers: viewerHeaders});
+        return new Response(media.body, {status: media.status, headers: viewerHeaders});
     }
 };
 
