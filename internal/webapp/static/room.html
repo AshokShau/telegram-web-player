@@ -8,16 +8,13 @@
     <link rel="stylesheet" href="/static/tokens.css?v=92">
     <link rel="stylesheet" href="/static/style.css?v=188">
     <script>
-        window.telegramSDKReady = Promise.resolve();
-        if (!new URLSearchParams(location.hash.slice(1)).has('browser_session')) {
-            window.telegramSDKReady = new Promise(resolve => {
-                const script = document.createElement('script');
-                script.src = 'https://telegram.org/js/telegram-web-app.js';
-                script.onload = resolve;
-                script.onerror = resolve;
-                document.head.append(script);
-            });
-        }
+        window.telegramSDKReady = new Promise(resolve => {
+            const script = document.createElement('script');
+            script.src = 'https://telegram.org/js/telegram-web-app.js';
+            script.onload = resolve;
+            script.onerror = resolve;
+            document.head.append(script);
+        });
     </script>
     <script type="module" src="/static/app.js"></script>
 </head>
@@ -427,18 +424,12 @@
                 </nav>
             </section>
             <section class="settings-section" aria-labelledby="help-title">
-                <div class="settings-group"><h2 id="help-title" class="telegram-group-title">Library &amp; devices</h2>
+                <div class="settings-group"><h2 id="help-title" class="telegram-group-title">Library</h2>
                     <button class="profile-link" type="button" data-nav="library"><span class="settings-icon"
                                                                                         data-tone="cyan"
                                                                                         aria-hidden="true"><svg
                                     class="icon"><use
                                         href="/static/assets/icons.svg?v=90#settings-library"/></svg></span><span><strong>Playlists</strong><small>Your saved collections</small></span>
-                    </button>
-                    <button type="button" class="profile-link" data-action="open-in-browser"><span class="settings-icon"
-                                                                                                   data-tone="cyan"
-                                                                                                   aria-hidden="true"><svg
-                                    class="icon"><use
-                                        href="/static/assets/icons.svg?v=90#settings-browser"/></svg></span><span><strong>Open in browser</strong><small>Keep your music and voice chat going</small></span>
                     </button>
                 </div>
             </section>
@@ -513,11 +504,6 @@
                 <div class="settings-group telegram-group"><h3 class="telegram-group-title">This device</h3>
                     <div class="setting-row"><span>Connection</span><span id="account-connection"
                                                                           class="setting-value"></span></div>
-                    <div class="setting-row">
-                        <div><span>Open in browser</span>
-                            <p>Continue your music and voice session.</p></div>
-                        <button class="button quiet" data-action="open-in-browser">Open</button>
-                    </div>
                 </div>
             </section>
             <section class="settings-section partner-section" data-settings-section="partner"

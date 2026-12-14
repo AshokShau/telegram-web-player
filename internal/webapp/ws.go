@@ -204,7 +204,6 @@ type Hub struct {
 	revision       uint64
 	clients        map[int64][]*Client
 	streamSessions map[string]*Client
-	streamLimits   map[int64]*streamLimit
 }
 
 var HubInstance = &Hub{
@@ -559,14 +558,21 @@ func handleWebSocket(bot *td.Client, ws *websocket.Conn, cancelCleanup func(int6
 	ws.MaxPayloadBytes = 128 * 1024
 	_ = ws.SetReadDeadline(time.Now().Add(15 * time.Second))
 
+	anonymousMessages := &requestLimiter{limit: 120}
 	for {
 		var msgStr string
 		err := websocket.Message.Receive(ws, &msgStr)
 		if err != nil {
 			break
 		}
-		_ = ws.SetReadDeadline(time.Now().Add(60 * time.Second))
-
+		userID, _, _, _, _, _ := client.GetInfo()
+		limiter := wsMessages
+		if userID == 0 {
+			limiter = anonymousMessages
+		}
+		if !limiter.allow(userID) {
+			return
+		}
 		msg, parseErr := decodeClientMessage(msgStr)
 		if parseErr != nil {
 			sendInvalidClientMessage(client, msgStr)
@@ -574,6 +580,9 @@ func handleWebSocket(bot *td.Client, ws *websocket.Conn, cancelCleanup func(int6
 		}
 
 		handleClientMessage(bot, client, msg)
+		if userID, _, _, _, _, _ := client.GetInfo(); userID != 0 {
+			_ = ws.SetReadDeadline(time.Now().Add(60 * time.Second))
+		}
 	}
 }
 
@@ -583,9 +592,13 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 		client.mu.Unlock()
 		return
 	}
-	active := client.sessionActive
+	active, userID := client.sessionActive, client.UserID
 	client.requestID, client.command = msg.RequestID, msg.Type
 	client.mu.Unlock()
+	if msg.Type != "join" && msg.Type != "ping" {
+		action := strconv.QuoteToASCII(msg.Type[:min(len(msg.Type), 64)])
+		log.Info("[WebApp] User action", "user_id", userID, "room_id", client.RoomID, "action", action)
+	}
 	defer func() {
 		if msg.RequestID != "" {
 			payload, _ := json.Marshal(map[string]any{"event": "ack", "requestId": msg.RequestID, "command": msg.Type})
@@ -593,7 +606,6 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 		}
 	}()
 	if msg.Type != "join" && msg.Type != "ping" {
-		userID, _, _, _, _, _ := client.GetInfo()
 		if userID == 0 {
 			sendError(client, "Telegram authentication required.")
 			return
@@ -606,6 +618,15 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 	if err := validateClientMessage(msg); err != nil {
 		sendError(client, err.Error())
 		return
+	}
+	switch msg.Type {
+	case "join", "ping", "vc_join", "vc_leave", "vc_offer", "vc_answer", "vc_candidate",
+		"vc_mute_self", "vc_speaking", "vc_admin_mute", "vc_admin_set_join_muted", "get_vc_state":
+	default:
+		if !webRequests.allow(userID) {
+			sendErrorCode(client, "Too many actions. Try again shortly.", "rate_limited")
+			return
+		}
 	}
 	switch msg.Type {
 	case "join":

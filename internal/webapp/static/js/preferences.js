@@ -335,9 +335,6 @@ export function createPreferences({deviceStorage = null, cloudStorage = null, ti
                 return results.length > 0 && results.every(Boolean);
             });
             return writing;
-        },
-        flush() {
-            return Promise.all([loading, writing]);
         }
     };
 }

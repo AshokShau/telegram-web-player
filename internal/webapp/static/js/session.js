@@ -148,6 +148,12 @@ export function createSessionScreen({startListening}) {
             status: 'Session expired',
             steps: ['Close this player and return to Telegram.', 'Open the player button in your group or bot chat.']
         },
+        rate_limited: {
+            title: 'Please wait\nbefore rejoining.',
+            description: 'The player is temporarily limited. Wait a minute, then try again.',
+            status: 'Temporarily limited',
+            retry: 'Try again'
+        },
         private_room_owner_required: {
             title: 'This is someone\nelse’s room.',
             description: 'Personal rooms belong to the account that opened them. Open your own player from your chat with SyncTune.',

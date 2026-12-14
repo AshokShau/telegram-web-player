@@ -1,7 +1,6 @@
 package webapp
 
 import (
-	"ashokshau/tg-web/internal/config"
 	"ashokshau/tg-web/internal/downloader"
 	"encoding/json"
 	"net/http"
@@ -11,18 +10,13 @@ import (
 
 var musicLocaleRegion = regexp.MustCompile(`(?i)-([a-z]{2})$`)
 
-func musicAuthorized(r *http.Request) bool {
-	data, ok := verifyTelegramInitData(r.Header.Get("X-Telegram-Init-Data"), config.Token)
-	return ok && data != nil && data.User != nil && data.User.ID > 0
-}
-
 func musicDiscoveryHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !musicAuthorized(r) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	_, allowed := authenticateMediaRequest(w, r)
+	if !allowed {
 		return
 	}
 	var request struct {
@@ -69,8 +63,8 @@ func musicCollectionHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !musicAuthorized(r) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	_, allowed := authenticateMediaRequest(w, r)
+	if !allowed {
 		return
 	}
 	tracks, err := downloader.MusicCollectionTracks(r.Context(), downloader.MusicCollection{ID: r.URL.Query().Get("id")})
@@ -95,8 +89,8 @@ func musicArtistHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if !musicAuthorized(r) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+	_, allowed := authenticateMediaRequest(w, r)
+	if !allowed {
 		return
 	}
 	page, err := downloader.MusicArtistDetails(r.Context(), r.URL.Query().Get("id"))

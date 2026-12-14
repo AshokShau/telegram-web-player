@@ -3,7 +3,6 @@ import {
     haptic,
     notify,
     on,
-    openInBrowser,
     peerConnectionConstructor,
     platform,
     preferences,
@@ -160,12 +159,8 @@ export function createVoice(container) {
             return;
         }
         if (!platform.supportsVoice) {
-            if (platform.isTelegramWebApp) {
-                openInBrowser();
-                return;
-            }
             status('unsupported');
-            notify('This browser cannot connect to voice chat. Open the room in a browser with WebRTC support.', 'error');
+            notify('Voice chat is unavailable in this Telegram client.', 'error');
             return;
         }
         wantsToJoin = true;

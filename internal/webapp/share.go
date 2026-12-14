@@ -1,7 +1,6 @@
 package webapp
 
 import (
-	"ashokshau/tg-web/internal/config"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -22,9 +21,8 @@ func prepareShareHandler(bot *td.Client, w http.ResponseWriter, r *http.Request)
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	initData, valid := verifyTelegramInitData(r.Header.Get("X-Telegram-Init-Data"), config.Token)
-	if !valid || initData == nil || initData.User == nil || initData.User.ID <= 0 {
-		http.Error(w, "valid Telegram authentication required", http.StatusUnauthorized)
+	userID, allowed := authenticateMediaRequest(w, r)
+	if !allowed {
 		return
 	}
 	var track struct {
@@ -72,7 +70,7 @@ func prepareShareHandler(bot *td.Client, w http.ResponseWriter, r *http.Request)
 			Style: td.ButtonStylePrimary{},
 		}}}},
 	}
-	prepared, err := bot.SavePreparedInlineMessage(&td.TargetChatTypes{AllowUserChats: true, AllowBotChats: true, AllowGroupChats: true, AllowChannelChats: true}, result, initData.User.ID)
+	prepared, err := bot.SavePreparedInlineMessage(&td.TargetChatTypes{AllowUserChats: true, AllowBotChats: true, AllowGroupChats: true, AllowChannelChats: true}, result, userID)
 	if err != nil || prepared == nil || prepared.Id == "" {
 		http.Error(w, "Telegram could not prepare this song for sharing", http.StatusBadGateway)
 		return

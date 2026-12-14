@@ -1,7 +1,6 @@
 package webapp
 
 import (
-	"ashokshau/tg-web/internal/config"
 	"ashokshau/tg-web/internal/downloader"
 	"encoding/json"
 	"errors"
@@ -15,9 +14,8 @@ func lyricsHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	data, valid := verifyTelegramInitData(r.Header.Get("X-Telegram-Init-Data"), config.Token)
-	if !valid || data == nil || data.User == nil || data.User.ID <= 0 {
-		http.Error(w, "valid Telegram authentication required", http.StatusUnauthorized)
+	_, allowed := authenticateMediaRequest(w, r)
+	if !allowed {
 		return
 	}
 	trackURL := r.URL.Query().Get("url")

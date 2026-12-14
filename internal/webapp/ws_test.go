@@ -24,13 +24,12 @@ func TestExpiredSessionCannotUseRoomOrStream(t *testing.T) {
 	if _, accepted := hub.claimSession(client, false); !accepted {
 		t.Fatal("fresh session was rejected")
 	}
-	finish, status := hub.beginStream(client.RoomID, client.streamToken)
+	_, status := hub.authorizeStream(client.RoomID, client.streamToken)
 	if status != 0 {
 		t.Fatalf("fresh stream status = %d", status)
 	}
-	finish()
 	client.SetUser(42, &tgwebapp.WebAppInitData{AuthDate: time.Now().Add(-3*time.Hour - time.Second).Unix()}, false)
-	if _, status := hub.beginStream(client.RoomID, client.streamToken); status != http.StatusUnauthorized {
+	if _, status := hub.authorizeStream(client.RoomID, client.streamToken); status != http.StatusUnauthorized {
 		t.Fatalf("expired stream status = %d", status)
 	}
 	handleClientMessage(nil, client, ClientMessage{Type: "ping"})
@@ -82,7 +81,7 @@ func TestSessionExpiryNoticeArrivesBeforeSocketClose(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("expired connection was not cleaned up")
 	}
-	if _, status := hub.beginStream(-99091, token); status != http.StatusUnauthorized || len(hub.GetListeners(-99091)) != 0 {
+	if _, status := hub.authorizeStream(-99091, token); status != http.StatusUnauthorized || len(hub.GetListeners(-99091)) != 0 {
 		t.Fatal("expired listener or stream token remained registered")
 	}
 }

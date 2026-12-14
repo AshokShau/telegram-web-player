@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"time"
 
 	tgwebapp "github.com/AshokShau/gotdbot/webapp"
 )
@@ -40,6 +41,11 @@ func initializeTelegramSession(client *Client, msg ClientMessage, access telegra
 		sendErrorCode(client, "Valid Telegram authentication required. Reopen the player from Telegram.", "telegram_authentication_required")
 		return false
 	}
+	log.Info("[WebApp] User action", "user_id", data.User.ID, "room_id", client.RoomID, "action", "join")
+	if !webRequests.allow(data.User.ID) {
+		sendErrorCode(client, "Too many actions. Wait a minute before rejoining.", "rate_limited")
+		return false
+	}
 
 	if msg.RoomID != "" && msg.RoomID != strconv.FormatInt(client.RoomID, 10) {
 		sendErrorCode(client, "Room mismatch. Reopen the player for this room.", "signed_room_mismatch")
@@ -50,6 +56,9 @@ func initializeTelegramSession(client *Client, msg ClientMessage, access telegra
 	if accessErr != nil && accessErr.Error() == "private_room_owner_required" && access.invites != nil {
 		err := access.invites.checkRoomAccess(client.RoomID, data.User.ID, msg.Password)
 		if err != nil {
+			if client.Conn != nil {
+				_ = client.Conn.SetReadDeadline(time.Now().Add(time.Minute))
+			}
 			switch err.Error() {
 			case "partner_password_required":
 				sendErrorCode(client, "Enter the owner's passcode to join this player.", "partner_password_required")

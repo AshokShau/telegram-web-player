@@ -4,8 +4,7 @@
   "compatibility_date": "2026-12-02",
   "workers_dev": false,
   "ratelimits": [
-    { "name": "STREAM_IP_LIMITER", "namespace_id": "100101", "simple": { "limit": 50, "period": 60 } },
-    { "name": "STREAM_SESSION_LIMITER", "namespace_id": "100102", "simple": { "limit": 30, "period": 60 } }
+    { "name": "STREAM_SESSION_LIMITER", "namespace_id": "100102", "simple": { "limit": 120, "period": 60 } }
   ],
   "cache": {
     "enabled": true

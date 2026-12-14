@@ -110,15 +110,17 @@ func streamHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid track or chat ID", http.StatusBadRequest)
 		return
 	}
-	finish, status := HubInstance.beginStream(chatID, r.URL.Query().Get("session"))
+	userID, status := HubInstance.authorizeStream(chatID, r.URL.Query().Get("session"))
+	if userID != 0 {
+		log.Info("[WebApp] User action", "user_id", userID, "room_id", chatID, "action", "stream", "method", r.Method)
+	}
 	if status != 0 {
-		if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+		if status == http.StatusTooManyRequests {
 			w.Header().Set("Retry-After", "60")
 		}
 		http.Error(w, http.StatusText(status), status)
 		return
 	}
-	defer finish()
 	if value := r.Header.Get("Range"); value != "" && (len(value) > 64 || strings.Contains(value, ",")) {
 		http.Error(w, "only a single byte range is supported", http.StatusBadRequest)
 		return
@@ -276,18 +278,11 @@ func staticHandler() http.Handler {
 }
 
 func searchHandler(w http.ResponseWriter, r *http.Request) {
-	initDataRaw := r.URL.Query().Get("init_data")
-	if initDataRaw == "" {
-		initDataRaw = r.Header.Get("X-Telegram-Init-Data")
-	}
-
-	initData, valid := verifyTelegramInitData(initDataRaw, config.Token)
-	if !valid || initData == nil || initData.User == nil || initData.User.ID <= 0 {
-		http.Error(w, "unauthorized: valid Telegram authentication required", http.StatusUnauthorized)
+	_, allowed := authenticateMediaRequest(w, r)
+	if !allowed {
 		return
 	}
 
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	if query == "" {
 		http.Error(w, "query parameter 'q' required", http.StatusBadRequest)

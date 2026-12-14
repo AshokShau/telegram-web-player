@@ -13,14 +13,9 @@ export default {
         if (url.protocol !== 'https:' || request.headers.has('CF-Worker')) {
             return new Response(null, {status: 403, headers: privateHeaders});
         }
-        if (!env.STREAM_IP_LIMITER || !env.STREAM_SESSION_LIMITER) {
+        if (!env.STREAM_SESSION_LIMITER) {
             return new Response(null, {status: 503, headers: privateHeaders});
         }
-        const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-        if (!(await env.STREAM_IP_LIMITER.limit({key: ip})).success) {
-            return new Response(null, {status: 429, headers: {...privateHeaders, 'Retry-After': '60'}});
-        }
-
         const chatID = url.searchParams.get('chat_id') || '';
         const trackID = url.searchParams.get('track_id') || '';
         const session = url.searchParams.get('session') || '';

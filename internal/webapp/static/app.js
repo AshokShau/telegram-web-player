@@ -12,7 +12,6 @@ import {
     musicAPI,
     notify,
     on,
-    openInBrowser,
     platform,
     preferences,
     preferencesReady,
@@ -1708,11 +1707,10 @@ function renderVoiceLocal() {
         error: 'Voice connection failed. Leave and join again.',
         unsupported: 'Voice chat is unavailable on this device.'
     };
-    const browserVoice = !platform.supportsVoice && platform.isTelegramWebApp;
-    text('voice-connection', browserVoice ? 'Join voice chat in your browser.' : labels[vc.status]);
-    text('voice-join', browserVoice ? 'Join in browser' : vc.status === 'joining' ? 'Joining…' : 'Join voice chat');
+    text('voice-connection', platform.supportsVoice ? labels[vc.status] : labels.unsupported);
+    text('voice-join', vc.status === 'joining' ? 'Joining…' : 'Join voice chat');
     dom['voice-join'].hidden = vc.joined;
-    dom['voice-join'].disabled = ['joining', 'connecting'].includes(vc.status) || state.connection !== 'connected' || !state.permissions.userId;
+    dom['voice-join'].disabled = !platform.supportsVoice || ['joining', 'connecting'].includes(vc.status) || state.connection !== 'connected' || !state.permissions.userId;
     dom['voice-mic'].hidden = !vc.joined;
     dom['voice-speaker'].hidden = !vc.joined;
     dom['voice-leave'].hidden = !vc.joined;
@@ -1848,7 +1846,6 @@ const actions = {
     'toggle-autoplay': toggleAutoplay,
     'remove-partner-password': () => setPartnerPassword(''),
     'open-settings': button => openSettings(button.dataset.section),
-    'open-in-browser': openInBrowser,
     'open-bot-chat': () => {
         const url = botChatURL();
         if (url) {

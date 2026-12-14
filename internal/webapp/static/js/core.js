@@ -1,4 +1,4 @@
-import {browserSessionURL, readLaunch} from './launch.js';
+import {readLaunch} from './launch.js';
 import {
     createPreferences,
     historyLimit,
@@ -10,9 +10,7 @@ import {
 await window.telegramSDKReady;
 export const telegram = window.Telegram?.WebApp ?? null;
 const launch = readLaunch(telegram);
-let browserHandoffComplete = false;
-let browserHandoffTakeOver = launch.isBrowserHandoff || launch.isPartnerJoin;
-export const hasSession = Boolean(launch.initData);
+export const hasSession = launch.isTelegramWebApp;
 
 export function peerConnectionConstructor() {
     return window.RTCPeerConnection || window.webkitRTCPeerConnection || window.mozRTCPeerConnection;
@@ -286,37 +284,6 @@ export function requestWriteAccess() {
     }
 }
 
-export async function openInBrowser() {
-    if (browserHandoffComplete) return;
-    await preferences.flush();
-    if (browserHandoffComplete) return;
-    const url = browserSessionURL(launch);
-    if (platform.isTelegramWebApp && typeof telegram.openLink === 'function') {
-        let opened = false;
-        try {
-            telegram.openLink(url, {try_instant_view: false});
-            opened = true;
-        } catch { /* Try a normal browser window. */
-        }
-        if (opened) {
-            browserHandoffComplete = true;
-            state.stopped = true;
-            emit('dispose');
-            disconnect();
-            try {
-                telegram.disableClosingConfirmation?.();
-            } catch { /* Optional on older clients. */
-            }
-            try {
-                telegram.close?.();
-            } catch { /* The old session remains stopped. */
-            }
-            return;
-        }
-    }
-    window.open(url, '_blank', 'noopener,noreferrer');
-}
-
 export async function searchAPI(query, signal) {
     if (Array.from(query).length > state.limits.maxSearchLength) throw new Error(`Searches can contain up to ${state.limits.maxSearchLength} characters.`);
     const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`, {
@@ -568,10 +535,9 @@ export function connect({takeOver = false} = {}) {
         candidate.send(JSON.stringify({
             type: 'join',
             roomId: state.roomId,
-            initData: launch.initData, ...(takeOver || browserHandoffTakeOver ? {takeOver: true} : {})
+            initData: launch.initData, ...(takeOver ? {takeOver: true} : {})
         }));
         joinTimeout = setTimeout(() => candidate.close(), 15000);
-        browserHandoffTakeOver = false;
         // Mark transport usable; permissions still gate commands until user_info arrives.
         connection('connected');
         ping();
@@ -632,7 +598,7 @@ window.addEventListener('pagehide', event => {
     if (!event.persisted) emit('dispose');
 });
 window.addEventListener('pageshow', e => {
-    if (e.persisted && !state.sessionFailure && !browserHandoffComplete) {
+    if (e.persisted && !state.sessionFailure) {
         state.stopped = false;
         connect();
     }

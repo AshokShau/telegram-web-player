@@ -83,7 +83,7 @@
                 <p><strong>Other listeners:</strong> your displayed name, available avatar, user ID, presence and
                     permissions can be included in room state. Track requests, room chat and voice participation are
                     shared with listeners in that room. Rooms should not be treated as private conversations: anyone who
-                    can access a room may be able to view its activity, including browser listeners. Others can copy
+                    can access a room may be able to view its activity. Others can copy
                     messages or record audio independently.</p>
                 <p><strong>Service providers:</strong> Telegram supplies bot messaging, profile data and Mini App
                     integration. Hosting and database providers process service data. Configured search and download
@@ -112,11 +112,9 @@
                     messages.</p>
                 <p><strong>Your device:</strong> the player saves theme, volume, mute and noise-suppression preferences
                     and recent tracks for each room. Supported Telegram clients use Telegram DeviceStorage on your
-                    device, with browser local storage as a fallback and migration source. In a browser, these values
-                    use local storage. Telegram device storage and browser site data are separate and remain until
-                    removed from their respective storage. The player also keeps your room ID and signed Telegram login
-                    data in tab session storage to support refresh and reconnect. Open in Browser transfers that login
-                    to your browser through a temporary URL fragment, which the player removes on arrival. The
+                    device, with WebView local storage as a fallback and migration source. These stores remain until
+                    removed from their respective storage. The player requires Telegram launch data and does not
+                    save or transfer that login for playback in an external browser. The
                     application does not set tracking cookies or include analytics scripts.</p>
                 <p><strong>Other storage:</strong> downloaded media can remain in the server’s downloads directory, and
                     the Telegram client library may cache Telegram data on the server. Application and hosting logs,
