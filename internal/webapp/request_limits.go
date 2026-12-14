@@ -47,6 +47,7 @@ func (l *requestLimiter) allow(userID int64) bool {
 		usage = requestUsage{window: now}
 	}
 	if usage.count >= l.limit {
+		log.Info("[WebApp] Request limit reached", "user_id", userID, "limit_per_minute", l.limit)
 		return false
 	}
 	usage.count++

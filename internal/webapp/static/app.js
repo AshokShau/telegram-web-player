@@ -1022,6 +1022,7 @@ function ensureMusicShelves(force = false) {
     const region = chartRegion();
     if (!force && musicShelves.region === region && musicShelves.usedHistory === hasHistory && (musicShelves.status === 'loading' || musicShelves.status === 'error' || (musicShelves.status === 'ready' && Date.now() - musicShelves.loadedAt < musicShelvesTTL))) return;
     musicShelvesAbort?.abort();
+    musicShelves.region = region;
     musicShelves.usedHistory = hasHistory;
     const hasShelves = ['home', 'trending', 'charts', 'languages', 'artists', 'albums', 'playlists', 'mixes'].some(type => musicShelves[type]?.length);
     musicShelves.status = 'loading';

@@ -14,6 +14,7 @@ export function createPlayback(audio) {
     let lastSync = 0;
     let disposed = false;
     let observedTime = 0;
+    let aligned = false;
     let pendingSeek = null, pendingSeekTimer = null;
     const bufferingStatuses = new Set(['Buffering…', 'Loading the track…']);
 
@@ -22,7 +23,7 @@ export function createPlayback(audio) {
             clearTimeout(bufferingTimer);
             bufferingTimer = null;
         }
-        if (bufferingStatuses.has(state.audioStatus) && !audio.seeking && audio.readyState >= 2) status('');
+        if (bufferingStatuses.has(state.audioStatus)) status('');
     }
 
     function delayBuffering(value, delay = 400) {
@@ -103,12 +104,13 @@ export function createPlayback(audio) {
 
     function seekToRoom() {
         if (audio.readyState < 1 || audio.seeking || !source || pendingSeek !== null) return;
+        // Let the initial seek buffer before clock updates move its target again.
+        if (aligned && audio.readyState < 3) return;
         const target = playbackPosition();
-        if (Math.abs(audio.currentTime - target) > 1.2) {
-            try {
-                audio.currentTime = target;
-            } catch { /* The stream may not be seekable until metadata arrives. */
-            }
+        try {
+            if (Math.abs(audio.currentTime - target) > 1.2) audio.currentTime = target;
+            aligned = true;
+        } catch { /* The stream may not be seekable until metadata arrives. */
         }
     }
 
@@ -116,6 +118,7 @@ export function createPlayback(audio) {
         destroySource();
         generation++;
         source = url;
+        aligned = false;
         mediaAvailable = false;
         playPending = null;
         retries = 0;
@@ -261,6 +264,7 @@ export function createPlayback(audio) {
     });
     audio.addEventListener('error', () => {
         if (!source || !mediaAvailable || disposed) return;
+        clearBuffering();
         status('This track is unavailable. Tap Retry.');
         if (retries++ < 2) {
             const currentGeneration = generation;
