@@ -149,9 +149,9 @@ export function createSessionScreen({startListening}) {
             steps: ['Close this player and return to Telegram.', 'Open the player button in your group or bot chat.']
         },
         rate_limited: {
-            title: 'Please wait\nbefore rejoining.',
-            description: 'The player is temporarily limited. Wait a minute, then try again.',
-            status: 'Temporarily limited',
+            title: 'Too many\nrequests.',
+            description: "You're sending too many requests. Stop repeated actions and wait 1 minute before trying again.",
+            status: 'Slow down',
             retry: 'Try again'
         },
         private_room_owner_required: {

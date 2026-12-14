@@ -43,7 +43,7 @@ func initializeTelegramSession(client *Client, msg ClientMessage, access telegra
 	}
 	log.Info("[WebApp] User action", "user_id", data.User.ID, "room_id", client.RoomID, "action", "join")
 	if !webRequests.allow(data.User.ID) {
-		sendErrorCode(client, "Too many actions. Wait a minute before rejoining.", "rate_limited")
+		sendErrorCode(client, requestLimitMessage, "rate_limited")
 		return false
 	}
 

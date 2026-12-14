@@ -7,6 +7,8 @@ import (
 	"time"
 )
 
+const requestLimitMessage = "You're sending too many requests. Stop repeated actions and wait 1 minute before trying again."
+
 var (
 	webRequests    = &requestLimiter{limit: 180}
 	wsMessages     = &requestLimiter{limit: 3600}
@@ -63,7 +65,7 @@ func authenticateMediaRequest(w http.ResponseWriter, r *http.Request) (int64, bo
 	if !webRequests.allow(data.User.ID) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Retry-After", "60")
-		http.Error(w, "Too many requests. Try again shortly.", http.StatusTooManyRequests)
+		http.Error(w, requestLimitMessage, http.StatusTooManyRequests)
 		return 0, false
 	}
 	return data.User.ID, true

@@ -624,7 +624,7 @@ func handleClientMessage(bot *td.Client, client *Client, msg ClientMessage) {
 		"vc_mute_self", "vc_speaking", "vc_admin_mute", "vc_admin_set_join_muted", "get_vc_state":
 	default:
 		if !webRequests.allow(userID) {
-			sendErrorCode(client, "Too many actions. Try again shortly.", "rate_limited")
+			sendErrorCode(client, requestLimitMessage, "rate_limited")
 			return
 		}
 	}
