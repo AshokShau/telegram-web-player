@@ -37,8 +37,8 @@ import {createTrackRenderer} from './js/tracks.js';
 import {createAppearance} from './js/appearance.js';
 import {createActionDialog} from './js/dialog.js';
 
-const ids = ['app', 'page-title', 'workspace', 'queue-mount', 'queue-rail', 'connection-dot', 'connection-label', 'connection-banner', 'connection-detail', 'listener-count', 'header-avatar', 'home-artwork', 'home-track-status', 'home-track-title', 'home-track-artist', 'home-requester', 'home-recommendations', 'home-recommendation-tracks', 'home-main-action', 'home-play-action', 'home-play-icon', 'home-play-label', 'home-queue-action', 'home-queue-count', 'mix-summary', 'recent-count', 'mix-button', 'mix-results', 'recent-tracks', 'library-recent-tracks', 'search-form', 'search-input', 'search-clear', 'search-summary', 'search-results', 'library-message', 'library-playlists', 'sidebar-playlists', 'playlist-detail', 'playlist-detail-title', 'playlist-detail-meta', 'playlist-tracks', 'account-name', 'account-username', 'account-id', 'account-message-state', 'account-message-allow', 'account-connection', 'profile-avatar', 'profile-name', 'profile-handle', 'profile-role', 'partner-password-status', 'partner-public-desc', 'partner-note', 'write-access-notice', 'settings-title', 'fullscreen-button', 'fullscreen-hint', 'repeat-select', 'autoplay-toggle', 'sleep-select', 'sleep-status', 'profile-room-id', 'profile-connection', 'room-admin-settings', 'chat-enabled-toggle', 'chat-cooldown', 'chat-cooldown-labels', 'chat-cooldown-value', 'group-chat-settings', 'chat-play-mode', 'chat-admin-mode', 'chat-cmd-delete', 'chat-autoplay', 'chat-auto-delete', 'chat-auto-delete-minutes', 'chat-language', 'chat-settings-status', 'chat-language-row', 'room-listeners', 'queue-empty', 'queue-now-group', 'queue-next-group', 'queue-count', 'queue-current', 'queue-tracks', 'player', 'player-artwork', 'player-title', 'player-artist', 'player-status', 'player-save-button', 'play-button', 'play-icon', 'player-view-button', 'player-seek', 'player-elapsed', 'player-remaining', 'player-volume', 'player-lyrics-shortcut', 'player-message-shortcut', 'volume-button', 'volume-icon', 'listen-banner', 'listen-banner-label', 'listeners-panel', 'listeners-summary', 'listener-participants', 'chat-self-avatar', 'chat-panel', 'chat-unread', 'header-chat-button', 'player-chat-unread', 'chat-state', 'chat-messages', 'chat-form', 'chat-input', 'chat-send', 'chat-composer-state', 'voice-panel', 'voice-header-label', 'voice-connection', 'voice-admin-controls', 'voice-settings-button', 'voice-settings', 'voice-noise-toggle', 'voice-join-policy', 'voice-settings-note', 'voice-participants', 'voice-join', 'voice-mic', 'voice-mic-icon', 'voice-mic-label', 'voice-speaker', 'voice-leave', 'voice-mini', 'voice-mini-mic', 'voice-mini-mic-icon', 'action-dialog', 'dialog-form', 'dialog-title', 'dialog-description', 'dialog-input-label', 'dialog-input', 'dialog-select-label', 'dialog-select', 'dialog-submit', 'session-notice', 'session-title', 'session-description', 'toast', 'music-audio', 'voice-audios'];
-const dom = Object.fromEntries([...ids, 'home-listeners', 'home-open-action', 'home-recent', 'home-recent-tracks', 'home-library', 'home-library-playlists', 'home-discovery-shelves', 'home-trending', 'home-trending-tracks', ...['charts', 'languages', 'artists', 'albums', 'playlists', 'mixes'].flatMap(type => [`home-${type}`, `home-${type}-items`]), 'music-discovery-status', 'music-collection-title', 'music-collection-meta', 'music-collection-cover', 'music-collection-play', 'music-collection-tracks', 'artists-count', 'artists-list', 'artist-title', 'artist-cover', 'artist-subscribers', 'artist-description', 'artist-play', 'artist-songs-section', 'artist-songs', 'artist-albums-section', 'artist-albums', 'artist-singles-section', 'artist-singles', 'artist-status'].map(id => [id, document.getElementById(id)]));
+const ids = ['app', 'page-title', 'workspace', 'queue-mount', 'queue-rail', 'connection-dot', 'connection-label', 'connection-banner', 'connection-detail', 'listener-count', 'header-avatar', 'home-artwork', 'home-track-status', 'home-track-title', 'home-track-artist', 'home-requester', 'home-recommendations', 'home-recommendation-tracks', 'home-main-action', 'home-play-action', 'home-play-icon', 'home-play-label', 'mix-summary', 'recent-count', 'mix-button', 'mix-results', 'recent-tracks', 'library-recent-tracks', 'search-form', 'search-input', 'search-clear', 'search-summary', 'search-results', 'library-message', 'library-playlists', 'sidebar-playlists', 'playlist-detail', 'playlist-detail-title', 'playlist-detail-meta', 'playlist-tracks', 'account-name', 'account-username', 'account-id', 'account-message-state', 'account-message-allow', 'account-connection', 'profile-avatar', 'profile-name', 'profile-handle', 'profile-role', 'partner-password-status', 'partner-public-desc', 'partner-note', 'write-access-notice', 'settings-title', 'fullscreen-button', 'fullscreen-hint', 'repeat-select', 'autoplay-toggle', 'sleep-select', 'sleep-status', 'profile-room-id', 'profile-connection', 'room-admin-settings', 'chat-enabled-toggle', 'chat-cooldown', 'chat-cooldown-labels', 'chat-cooldown-value', 'group-chat-settings', 'chat-play-mode', 'chat-admin-mode', 'chat-cmd-delete', 'chat-autoplay', 'chat-auto-delete', 'chat-auto-delete-minutes', 'chat-language', 'chat-settings-status', 'chat-language-row', 'room-listeners', 'queue-empty', 'queue-now-group', 'queue-next-group', 'queue-count', 'queue-current', 'queue-tracks', 'player', 'player-artwork', 'player-title', 'player-artist', 'player-status', 'player-save-button', 'play-button', 'play-icon', 'player-view-button', 'player-seek', 'player-elapsed', 'player-remaining', 'player-volume', 'player-lyrics-shortcut', 'player-message-shortcut', 'volume-button', 'volume-icon', 'listen-banner', 'listen-banner-label', 'listeners-panel', 'listeners-summary', 'listener-participants', 'chat-self-avatar', 'chat-panel', 'chat-unread', 'header-chat-button', 'player-chat-unread', 'chat-state', 'chat-messages', 'chat-form', 'chat-input', 'chat-send', 'chat-composer-state', 'voice-panel', 'voice-header-label', 'voice-connection', 'voice-admin-controls', 'voice-settings-button', 'voice-settings', 'voice-noise-toggle', 'voice-join-policy', 'voice-settings-note', 'voice-participants', 'voice-join', 'voice-mic', 'voice-mic-icon', 'voice-mic-label', 'voice-speaker', 'voice-leave', 'voice-mini', 'voice-mini-mic', 'voice-mini-mic-icon', 'action-dialog', 'dialog-form', 'dialog-title', 'dialog-description', 'dialog-input-label', 'dialog-input', 'dialog-select-label', 'dialog-select', 'dialog-submit', 'session-notice', 'session-title', 'session-description', 'toast', 'music-audio', 'voice-audios'];
+const dom = Object.fromEntries([...ids, 'home-listeners', 'home-player', 'home-player-status', 'home-seek', 'home-elapsed', 'home-remaining', 'home-track-open', 'home-recent', 'home-recent-tracks', 'home-library', 'home-library-playlists', 'home-discovery-shelves', 'home-trending', 'home-trending-tracks', ...['charts', 'languages', 'artists', 'albums', 'playlists', 'mixes'].flatMap(type => [`home-${type}`, `home-${type}-items`]), 'music-discovery-status', 'music-collection-title', 'music-collection-meta', 'music-collection-cover', 'music-collection-play', 'music-collection-tracks', 'artists-count', 'artists-list', 'artist-title', 'artist-cover', 'artist-subscribers', 'artist-description', 'artist-play', 'artist-songs-section', 'artist-songs', 'artist-albums-section', 'artist-albums', 'artist-singles-section', 'artist-singles', 'artist-status'].map(id => [id, document.getElementById(id)]));
 for (const [id, element] of Object.entries(dom)) if (!element) throw new Error(`Missing application element: ${id}`);
 const appearance = createAppearance({
     telegram, native: platform.isTelegramWebApp, preferences, onSelect: manual => {
@@ -209,9 +209,13 @@ function arrangeQueue() {
 
 function updateHomeDock() {
     const docked = document.body.classList.contains('home-scrolled');
-    const threshold = docked ? 72 : 160;
     const chatDock = state.chat.open && matchMedia('(max-width: 699px)').matches;
-    const next = Boolean(state.room?.track) && (chatDock || state.view === 'home' && dom.workspace.scrollTop > threshold);
+    const card = dom['home-player'].getBoundingClientRect();
+    const viewport = dom.workspace.getBoundingClientRect();
+    const inlineVisible = Boolean(state.room?.track) && state.view === 'home' && !chatDock &&
+        card.bottom > viewport.top && card.top < viewport.bottom;
+    document.body.classList.toggle('home-player-visible', inlineVisible);
+    const next = Boolean(state.room?.track) && chatDock;
     if (docked === next) return;
     const first = dom.player.getBoundingClientRect();
     dom.player.getAnimations?.().forEach(animation => animation.cancel());
@@ -227,6 +231,13 @@ function updateHomeDock() {
 }
 
 dom.workspace.addEventListener('scroll', updateHomeDock, {passive: true});
+const homePlayerObserver = new ResizeObserver(updateHomeDock);
+homePlayerObserver.observe(dom['home-player']);
+homePlayerObserver.observe(dom.workspace);
+on('dispose', () => {
+    homePlayerObserver.disconnect();
+    dom.workspace.removeEventListener('scroll', updateHomeDock);
+});
 
 function navigate(view, {focus = true} = {}) {
     const title = view === 'settings' ? settingsTitles.get(settingsSection) : viewTitles.get(view);
@@ -556,7 +567,9 @@ function renderPermissions() {
     document.querySelector('[data-action="clear-queue"]').disabled = !canControl() || !state.room?.queue?.length;
     dom['autoplay-toggle'].disabled = !canManageSettings() || !state.permissions.allowsWriteToPM || !state.room?.track || Boolean(autoplayRequest);
     dom['repeat-select'].disabled = !canManageSettings() || !state.permissions.allowsWriteToPM || !state.room?.track;
-    dom['home-play-action'].disabled = !canControl() || !state.room?.track || state.room.track.ready === false;
+    for (const control of dom['home-player'].querySelectorAll('[data-permission="control"]')) {
+        control.disabled = !canControl() || !state.room?.track || state.room.track.ready === false;
+    }
     dom['music-collection-play'].disabled = !canControl() || !musicCollectionTracks.length;
     dom['artist-play'].disabled = !canControl() || !artistSongs.length;
     renderChatSettings();
@@ -605,19 +618,18 @@ function renderRoom() {
     dom['home-artwork'].parentElement.disabled = !track;
     const main = dom['home-main-action'];
     main.hidden = Boolean(track);
-    dom['home-open-action'].hidden = !track;
-    dom['home-play-action'].hidden = !track || !canControl();
+    dom['home-track-open'].disabled = !track;
+    if (track) dom['home-track-open'].setAttribute('aria-label', `Open full player: ${track.title}`);
+    else dom['home-track-open'].removeAttribute('aria-label');
+    dom['home-play-action'].hidden = !track;
+    dom['home-player'].querySelector('.feature-progress').hidden = !track;
     dom['home-play-action'].disabled = !track || track.ready === false || !canControl();
-    dom['home-queue-action'].hidden = !track;
-    const upcomingCount = room.queue?.length || 0;
-    text('home-queue-count', upcomingCount);
-    dom['home-queue-count'].hidden = !upcomingCount;
     setIcon('home-play-icon', isPlaying ? 'pause' : 'play');
     text('home-play-label', isPlaying ? 'Pause' : 'Resume');
     dom['home-play-action'].setAttribute('aria-label', isPlaying ? 'Pause room playback' : 'Play room playback');
     setIcon('play-icon', isPlaying ? 'pause' : 'play');
     dom['play-button'].setAttribute('aria-label', isPlaying ? 'Pause room playback' : 'Play room playback');
-    dom['player-seek'].max = track?.duration || 0;
+    dom['player-seek'].max = dom['home-seek'].max = track?.duration || 0;
     dom['player-save-button'].disabled = !track;
     document.getElementById('player-more-button').disabled = !track;
     document.getElementById('player-share-button').disabled = !track?.url;
@@ -678,12 +690,15 @@ function renderProgress(position) {
     const duration = Number(dom['player-seek'].max);
     const elapsed = Math.max(0, Math.min(Number(position) || 0, duration));
     const percent = duration > 0 ? elapsed / duration * 100 : 0;
-    dom['player-seek'].value = elapsed;
-    text('player-elapsed', formatTime(elapsed));
-    text('player-remaining', `-${formatTime(Math.max(0, duration - elapsed))}`);
-    dom['player-seek'].style.setProperty('--fill', `${percent}%`);
+    for (const prefix of ['player', 'home']) {
+        dom[`${prefix}-seek`].value = elapsed;
+        text(`${prefix}-elapsed`, formatTime(elapsed));
+        text(`${prefix}-remaining`, `-${formatTime(Math.max(0, duration - elapsed))}`);
+        dom[`${prefix}-seek`].style.setProperty('--fill', `${percent}%`);
+        dom[`${prefix}-seek`].setAttribute('aria-valuetext', `${formatTime(elapsed)} elapsed, ${formatTime(Math.max(0, duration - elapsed))} remaining`);
+    }
+    dom['home-player'].style.setProperty('--room-progress', `${percent}%`);
     dom['player'].style.setProperty('--playback-progress', String(percent));
-    dom['player-seek'].setAttribute('aria-valuetext', `${formatTime(elapsed)} elapsed, ${formatTime(Math.max(0, duration - elapsed))} remaining`);
 }
 
 function renderListening() {
@@ -699,14 +714,18 @@ function renderPlayerStatus() {
     const isPlaying = Boolean(state.room?.track && state.room.track.ready !== false && state.room.playback.status === 'playing');
     dom['player'].dataset.playback = !state.room?.track ? 'idle' : isPlaying ? 'playing' : 'paused';
     dom['play-button'].setAttribute('aria-busy', String(buffering));
+    dom['home-play-action'].setAttribute('aria-busy', String(buffering));
     dom['player'].dataset.notice = String(Boolean(value && !state.audioBlocked));
-    if (value.includes('Retry')) dom['player-status'].replaceChildren(element('button', {
-        class: 'text-button',
-        text: 'Can’t play · Retry',
-        'aria-label': value,
-        'data-action': 'retry-audio'
-    }));
-    else text('player-status', value);
+    dom['home-player-status'].hidden = !state.room?.track || !value || state.audioBlocked;
+    for (const id of ['player-status', 'home-player-status']) {
+        if (value.includes('Retry')) dom[id].replaceChildren(element('button', {
+            class: 'text-button',
+            text: 'Can’t play · Retry',
+            'aria-label': value,
+            'data-action': 'retry-audio'
+        }));
+        else text(id, value);
+    }
 }
 
 function renderVolume() {
@@ -2169,21 +2188,22 @@ for (const [id, [field, value]] of chatSettingControls) dom[id].addEventListener
     chatSettingsRequest = send('chat_settings', {[field]: selected});
     renderChatSettings();
 });
-dom['player-volume'].addEventListener('input', () => playback.volume(Number(dom['player-volume'].value)));
-dom['player-seek'].addEventListener('input', () => {
-    seeking = true;
-    const elapsed = Number(dom['player-seek'].value), duration = Number(dom['player-seek'].max);
-    text('player-elapsed', formatTime(elapsed));
-    text('player-remaining', `-${formatTime(Math.max(0, duration - elapsed))}`);
-    dom['player-seek'].style.setProperty('--fill', `${duration ? elapsed / duration * 100 : 0}%`);
-});
-dom['player-seek'].addEventListener('change', () => {
-    seeking = false;
-    playback.seek(Number(dom['player-seek'].value));
-});
-dom['player-seek'].addEventListener('blur', () => {
-    seeking = false;
-});
+dom['player-volume'].addEventListener('input', event => playback.volume(Number(event.target.value)));
+for (const prefix of ['player', 'home']) {
+    const seek = dom[`${prefix}-seek`];
+    seek.addEventListener('input', () => {
+        seeking = false;
+        renderProgress(Number(seek.value));
+        seeking = true;
+    });
+    seek.addEventListener('change', () => {
+        seeking = false;
+        playback.seek(Number(seek.value));
+    });
+    seek.addEventListener('blur', () => {
+        seeking = false;
+    });
+}
 dom['chat-form'].addEventListener('submit', event => {
     event.preventDefault();
     sendChat();

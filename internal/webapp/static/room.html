@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#20242c">
     <title>SyncTune · Music for Telegram</title>
-    <link rel="stylesheet" href="/static/tokens.css?v=92">
-    <link rel="stylesheet" href="/static/style.css?v=188">
+    <link rel="stylesheet" href="/static/tokens.css?v=94">
+    <link rel="stylesheet" href="/static/style.css?v=191">
     <script>
         window.telegramSDKReady = new Promise(resolve => {
             const script = document.createElement('script');
@@ -108,40 +108,51 @@
             <div class="home-room-heading"><span>Your room</span><button id="home-listeners" class="home-room-presence"
                 data-action="open-listeners" aria-label="See who is listening" aria-controls="listeners-panel"
                 aria-haspopup="dialog" aria-expanded="false">Room ready</button></div>
-            <article class="now-feature is-empty"><span class="idle-symbol" aria-hidden="true"><svg class="icon"><use
+            <article id="home-player" class="now-feature is-empty" aria-label="Your room player"><span class="idle-symbol" aria-hidden="true"><svg class="icon"><use
                                 href="/static/assets/icons.svg?v=90#music"/></svg></span>
                 <button class="feature-artwork" data-action="expand-player" aria-label="Open now playing"><img
                             id="home-artwork" src="/static/assets/artwork.svg?v=92" alt="" width="400" height="400">
                 </button>
-                <div class="feature-copy"><h2 id="home-track-title">What’s your next play?</h2>
-                    <p id="home-track-artist">Find a song to start listening.</p>
+                <div class="feature-copy"><h2><button id="home-track-open" class="feature-title-button"
+                            data-action="expand-player" disabled>
+                        <span id="home-track-title">What’s your next play?</span>
+                        <span id="home-track-artist">Find a song to start listening.</span>
+                    </button></h2>
                     <div class="feature-meta" hidden><span class="status-chip" id="home-track-status" role="status"
                                                            hidden></span>
                         <p class="muted" id="home-requester" hidden></p></div>
                 </div>
-                <div class="feature-actions">
+                <div class="feature-actions" role="group" aria-label="Room playback">
                     <button class="button primary" id="home-main-action" data-nav="search" aria-label="Find a song"
                             title="Find a song">
-                        <svg class="icon" aria-hidden="true">
-                            <use href="/static/assets/icons.svg?v=90#search"/>
-                        </svg>
+                        <svg class="icon" aria-hidden="true"><use href="/static/assets/icons.svg?v=90#search"/></svg>
                         <span>Find music</span>
                     </button>
-                    <button class="button primary" id="home-open-action" data-action="expand-player" hidden>
-                        <svg class="icon" aria-hidden="true"><use href="/static/assets/icons.svg?v=90#music"/></svg>
-                        <span>Open player</span></button>
-                    <button class="button quiet" id="home-play-action" data-action="play-pause"
-                            data-permission="control" hidden>
+                    <button class="icon-button" data-action="restart-track" data-permission="control"
+                            aria-label="Restart current track">
+                        <svg class="icon" aria-hidden="true"><use href="/static/assets/icons.svg?v=95#previous"/></svg>
+                    </button>
+                    <button class="icon-button" id="home-play-action" data-action="play-pause"
+                            data-permission="control" aria-label="Play room playback" hidden>
                         <svg class="icon" aria-hidden="true">
                             <use id="home-play-icon" href="/static/assets/icons.svg?v=90#play"/>
                         </svg>
-                        <span id="home-play-label">Play</span></button>
-                    <button class="button quiet" id="home-queue-action" data-nav="queue" hidden>
-                        <svg class="icon" aria-hidden="true">
-                            <use href="/static/assets/icons.svg?v=90#queue"/>
-                        </svg>
-                        Queue<span id="home-queue-count" class="badge">0</span></button>
+                        <span id="home-play-label" class="sr-only">Play</span>
+                    </button>
+                    <button class="icon-button" data-action="skip-track" data-permission="control"
+                            aria-label="Next track">
+                        <svg class="icon" aria-hidden="true"><use href="/static/assets/icons.svg?v=95#next"/></svg>
+                    </button>
                 </div>
+                <div class="feature-progress" hidden>
+                    <div class="feature-timeline">
+                        <span class="feature-wave" aria-hidden="true"><span class="feature-wave-played"></span></span>
+                        <input id="home-seek" type="range" min="0" max="0" value="0" step="0.1"
+                               aria-label="Room playback position" data-permission="control">
+                    </div>
+                    <div class="feature-times"><span id="home-elapsed">0:00</span><span id="home-remaining">-0:00</span></div>
+                </div>
+                <p id="home-player-status" class="feature-notice" role="status" hidden></p>
             </article>
             <section id="home-recommendations" class="music-section" aria-labelledby="home-recommendations-title"
                      hidden>
